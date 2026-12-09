@@ -1,0 +1,59 @@
+# CCIS build plan
+
+Work one milestone at a time. Tick a box only after the verification commands pass, then commit.
+
+## M0 — Scaffold sanity
+- [ ] Switch database from PostgreSQL to SQLite (`storage/database.sqlite`) as the installation docs describe
+- [ ] `laravel migrate` runs; register + login work at http://127.0.0.1:8000
+- [ ] Verification commands all pass; first commit made
+
+## M1 — Roles, tracks, seed data
+- [ ] `role` + `affiliation` on users; new sign-ups are `author`
+- [ ] Track model + migration + factory; ReviewerTrack link
+- [ ] Settings (submission deadline, review window 21 days, max PDF size)
+- [ ] Role-based nav and a dashboard page per role
+- [ ] Seeder per the spec (chair, editors, reviewers, authors, tracks, papers)
+- [ ] Feature tests: role gates (an author can't open editor pages, etc.)
+
+## M2 — Submit paper (author)
+- [ ] Paper + PaperAuthor models, migrations, factories
+- [ ] Submit form: title, abstract, keywords, track, co-author rows, corresponding author, PDF upload (local disk)
+- [ ] Validation per business rule 1 (PDF only, size, deadline, one corresponding author)
+- [ ] My papers list + paper detail; authors see only their own papers (policy)
+- [ ] Withdraw from any active state
+- [ ] Confirmation notification on submit
+- [ ] Feature tests for happy path, each validation failure, and access to someone else's paper (403)
+
+## M3 — Assign reviewers (editor)
+- [ ] Papers table with track/status filters
+- [ ] Assign screen showing each reviewer's tracks and active load
+- [ ] Enforce: exactly 2 reviewers, ≤4 active per reviewer, no conflict of interest; due date = today + window
+- [ ] Paper moves `submitted → under_review`; reviewers notified
+- [ ] Feature tests for each rule
+
+## M4 — Reviews (reviewer)
+- [ ] Reviewer sets 1–3 preferred tracks
+- [ ] Assigned papers list + PDF download — **no author data in props** (blind review)
+- [ ] Accept / decline (with reason / conflict of interest); editor sees a replacement is needed
+- [ ] Review form (scores, recommendation, comments to author, confidential comments); update until due date
+- [ ] When both reviews submitted → `reviewed`; editors notified
+- [ ] Feature tests, including one that asserts author names/emails are absent from reviewer responses
+
+## M5 — Decisions and the rest of the life cycle
+- [ ] Editor decision: accept / reject / revise with note → author notified with comments_to_author only
+- [ ] `returned → submitted` via resubmission (new PDF)
+- [ ] `accepted → camera_ready` via final PDF upload
+- [ ] All transitions go through the single transition function; illegal ones rejected and tested
+- [ ] Status history shown on paper detail
+
+## M6 — Reminders
+- [ ] Background job that emails reviewers with outstanding reviews 7 days and 1 day before due (use the queues/scheduling approach from the docs)
+- [ ] Test the job's selection logic with fixed dates
+
+## M7 — Stretch (pick any)
+- [ ] Schedule: venues, sessions, assign accepted papers, printable program
+- [ ] Workshops: proposals, selection, attendee enrolment with capacity
+- [ ] Reports: counts by track/status, acceptance rate, reviewer workload
+
+## Decisions
+<!-- One line per assumption the agent made, e.g. "M2: keywords stored as comma-separated string." -->
