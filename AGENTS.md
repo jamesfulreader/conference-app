@@ -15,6 +15,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - `database/` — Migrations, seeders, and factories.
 - `resources/js/pages/` — Inertia React page components.
 - `tests/feature/` — Feature and direct component tests using `tests.New(t)`.
+- `Dockerfile`, `compose.yml`, `docker/entrypoint.sh` — Self-contained container (Go binary + frontend assets + SQLite in a named volume).
 
 ## Commands
 
@@ -25,6 +26,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
+- Run containerized: `docker compose up --build` (http://127.0.0.1:8000, override host port with `CCIS_PORT`); app commands inside: `docker compose exec app ./app <command>`; stop and wipe the database: `docker compose down -v`
 
 ## Conventions
 

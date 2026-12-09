@@ -1,0 +1,33 @@
+# CCIS in one self-contained container: Go binary + frontend assets + SQLite.
+# Project name comes from the directory (conference-app), keeping its
+# containers, network, and volume separate from your other apps.
+#
+#   docker compose up --build        # build and start on http://127.0.0.1:8000
+#   CCIS_PORT=9000 docker compose up # use another host port if 8000 is taken
+#
+# Settings come from .env (compose injects them as environment variables).
+
+services:
+    app:
+        build: .
+        ports:
+            - '${CCIS_PORT:-8000}:8000'
+        env_file:
+            - .env
+        environment:
+            # The server must listen on every interface inside a container.
+            SERVER_HOST: 0.0.0.0
+            SERVER_PORT: 8000
+        volumes:
+            # SQLite database, uploads, and logs — survives rebuilds.
+            - ccis-storage:/app/storage
+        restart: unless-stopped
+        healthcheck:
+            test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8000/up']
+            interval: 30s
+            timeout: 3s
+            retries: 3
+            start_period: 10s
+
+volumes:
+    ccis-storage:

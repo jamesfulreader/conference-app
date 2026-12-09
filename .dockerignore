@@ -1,0 +1,29 @@
+# VCS and editor state
+.git
+.idea
+.vscode
+
+# Project docs and agent tooling — not needed to build or run the app
+.kilo
+.agents
+docs
+tests
+*.md
+
+# Secrets come from the environment at runtime, never from the image
+.env
+.env.*
+
+# Local build outputs (frontend assets are rebuilt inside the image)
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+/app
+/app.exe
+
+# Local runtime state (SQLite file, Air temp dirs, logs)
+storage/database.sqlite*
+storage/framework/air
+storage/framework/air-queue
+*.log

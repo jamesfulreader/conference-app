@@ -3,7 +3,7 @@
 Work one milestone at a time. Tick a box only after the verification commands pass, then commit.
 
 ## M0 — Scaffold sanity
-- [ ] Switch database from PostgreSQL to SQLite (`storage/database.sqlite`) as the installation docs describe
+- [x] Switch database from PostgreSQL to SQLite (`storage/database.sqlite`) as the installation docs describe
 - [ ] `laravel migrate` runs; register + login work at http://127.0.0.1:8000
 - [ ] Verification commands all pass; first commit made
 
@@ -57,3 +57,5 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 
 ## Decisions
 <!-- One line per assumption the agent made, e.g. "M2: keywords stored as comma-separated string." -->
+- M0: This scaffold ships no register/login routes (`route:list` shows only `/`, `/up`, storage and fallback routes) — they land in M1 with roles.
+- M0: Docker setup added (`Dockerfile`, `.dockerignore`, `compose.yml`, `docker/entrypoint.sh`): one self-contained container, auto-migrates on start, SQLite lives in the `ccis-storage` named volume.
