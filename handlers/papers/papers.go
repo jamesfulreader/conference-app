@@ -1,0 +1,268 @@
+package papers
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/mail"
+	"go.laravel.com/model"
+	"go.laravel.com/notification"
+	"go.laravel.com/storage"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/notifications"
+)
+
+type AuthorInput struct {
+	Name            string  `json:"name"`
+	Email           string  `json:"email"`
+	Affiliation     *string `json:"affiliation"`
+	IsCorresponding bool    `json:"is_corresponding"`
+}
+
+func (a *AuthorInput) Rules() validation.Rules {
+	return validation.For(a,
+		rule.Field(&a.Name, rule.Required, rule.Max(255)),
+		rule.Field(&a.Email, rule.Required, rule.Email, rule.Max(255)),
+		rule.Field(&a.Affiliation, rule.Max(255)),
+	)
+}
+
+type SubmitPaper struct {
+	Title    string        `json:"title"`
+	Abstract string        `json:"abstract"`
+	Keywords *string       `json:"keywords"`
+	TrackID  int64         `json:"track_id"`
+	Authors  []AuthorInput `json:"authors"`
+	PDF      *web.Upload   `json:"pdf"`
+}
+
+func (f *SubmitPaper) Rules(r *web.Request) (validation.Rules, error) {
+	maxPDFMB, deadline, err := submissionSettings(r)
+	if err != nil {
+		return validation.Rules{}, err
+	}
+
+	return validation.For(f,
+		rule.Field(&f.Title, rule.Required, rule.Max(255)),
+		rule.Field(&f.Abstract, rule.Required),
+		rule.Field(&f.Keywords, rule.Max(255)),
+		rule.Field(&f.TrackID, rule.Required, model.Exists[models.Track]()),
+		rule.Field(&f.Authors, rule.Required, rule.Max(20), exactlyOneCorresponding(f.Authors)),
+		rule.Field(&f.PDF,
+			rule.Required,
+			rule.Mimes("pdf"),
+			rule.Max(maxPDFMB*1024),
+			beforeDeadline(deadline),
+		),
+	), nil
+}
+
+func submissionSettings(r *web.Request) (int64, *time.Time, error) {
+	maxPDFMB := int64(10)
+
+	settings, err := model.Query[models.Settings]().First(r)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return maxPDFMB, nil, nil
+		}
+
+		return 0, nil, err
+	}
+
+	return settings.MaxPDFMB, settings.SubmissionDeadline, nil
+}
+
+func exactlyOneCorresponding(authors []AuthorInput) rule.Func {
+	return func(_ context.Context, field validation.Field) error {
+		count := 0
+		for _, author := range authors {
+			if author.IsCorresponding {
+				count++
+			}
+		}
+
+		if count != 1 {
+			return field.Fail("Mark exactly one author as the corresponding author.")
+		}
+
+		return nil
+	}
+}
+
+func beforeDeadline(deadline *time.Time) rule.Func {
+	return func(ctx context.Context, field validation.Field) error {
+		if deadline != nil && date.Now(ctx).After(*deadline) {
+			return field.Fail("The submission deadline has passed.")
+		}
+
+		return nil
+	}
+}
+
+func Index(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+
+	papers, err := model.Query[models.Paper]().
+		WhereEq("submitted_by", user.ID).
+		With("track").
+		OrderByDesc("submitted_at").
+		OrderByDesc("id").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Papers/Index", inertia.Props{
+		"user":   user,
+		"papers": papers,
+	})
+}
+
+func Create(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+
+	tracks, err := model.Query[models.Track]().OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Papers/Create", inertia.Props{
+		"user":   user,
+		"tracks": tracks,
+	})
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[SubmitPaper]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	filePath, err := form.PDF.Store(r, storage.From(r), "papers")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	user := models.CurrentUser(r)
+	paper := models.Paper{
+		TrackID:     form.TrackID,
+		SubmittedBy: user.ID,
+		Title:       form.Title,
+		Abstract:    form.Abstract,
+		Keywords:    form.Keywords,
+		FilePath:    filePath,
+		Status:      models.StatusSubmitted,
+		SubmittedAt: date.Now(r),
+	}
+
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Create(ctx, &paper); err != nil {
+			return err
+		}
+
+		for i, author := range form.Authors {
+			row := models.PaperAuthor{
+				PaperID:         paper.ID,
+				Name:            author.Name,
+				Email:           author.Email,
+				Affiliation:     author.Affiliation,
+				IsCorresponding: author.IsCorresponding,
+				Position:        int64(i + 1),
+			}
+			if err := model.Create(ctx, &row); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	for _, author := range form.Authors {
+		if !author.IsCorresponding {
+			continue
+		}
+
+		err := notification.Send(r, notifications.PaperSubmitted{Paper: paper}, notification.Routes{
+			"mail": mail.Addr(author.Email, author.Name),
+		})
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	inertia.Flash(r, "status", "Paper submitted. A confirmation email was sent to the corresponding author.")
+
+	return web.RedirectRoute("papers.show", "paper", paper.ID)
+}
+
+func Show(r *web.Request) *web.Response {
+	paper, err := model.FromRoute[models.Paper](r, "paper")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.ViewPaper(&paper)); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := model.Load(r, &paper, "track", "authors"); err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Papers/Show", inertia.Props{
+		"user":  models.CurrentUser(r),
+		"paper": paper,
+	})
+}
+
+// Destroy withdraws a paper from the review process.
+func Destroy(r *web.Request) *web.Response {
+	paper, err := model.FromRoute[models.Paper](r, "paper")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.WithdrawPaper(&paper)); err != nil {
+		return web.Fail(err)
+	}
+
+	if !models.CanTransition(paper.Status, models.StatusWithdrawn) {
+		var errs validation.Errors
+		errs.Add("paper", "This paper can no longer be withdrawn.")
+
+		return web.InvalidErrors(errs)
+	}
+
+	paper.Status = models.StatusWithdrawn
+	if err := model.Save(r, &paper); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "status", "Paper withdrawn.")
+
+	return web.RedirectRoute("papers.show", "paper", paper.ID)
+}
+
+func File(r *web.Request) *web.Response {
+	paper, err := model.FromRoute[models.Paper](r, "paper")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.ViewPaper(&paper)); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.DiskFile(storage.From(r), paper.FilePath)
+}

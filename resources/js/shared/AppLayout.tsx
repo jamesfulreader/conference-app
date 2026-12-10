@@ -55,10 +55,7 @@ export default function AppLayout({ user, children, title }: Props) {
                                 {user.name} ({user.role})
                             </span>
                             <form method="POST" action="/logout">
-                                <button
-                                    type="submit"
-                                    className="text-gray-500 hover:text-gray-700"
-                                >
+                                <button type="submit" className="text-gray-500 hover:text-gray-700">
                                     Log out
                                 </button>
                             </form>

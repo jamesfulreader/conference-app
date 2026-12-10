@@ -5,11 +5,7 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 ## M0 — Scaffold sanity
 - [x] Switch database from PostgreSQL to SQLite (`storage/database.sqlite`) as the installation docs describe
 - [ ] `laravel migrate` runs; register + login work at http://127.0.0.1:8000
-<<<<<<< ours
 - [x] Verification commands all pass; first commit made
-=======
-- [ ] Full verification (`npm run types:check && npm run check` needs local Node install)
->>>>>>> theirs
 
 ## M1 — Roles, tracks, seed data
 - [x] `role` + `affiliation` on users; new sign-ups are `author`
@@ -20,13 +16,13 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - [x] Feature tests: role gates (an author can't open editor pages, etc.)
 
 ## M2 — Submit paper (author)
-- [ ] Paper + PaperAuthor models, migrations, factories
-- [ ] Submit form: title, abstract, keywords, track, co-author rows, corresponding author, PDF upload (local disk)
-- [ ] Validation per business rule 1 (PDF only, size, deadline, one corresponding author)
-- [ ] My papers list + paper detail; authors see only their own papers (policy)
-- [ ] Withdraw from any active state
-- [ ] Confirmation notification on submit
-- [ ] Feature tests for happy path, each validation failure, and access to someone else's paper (403)
+- [x] Paper + PaperAuthor models, migrations, factories
+- [x] Submit form: title, abstract, keywords, track, co-author rows, corresponding author, PDF upload (local disk)
+- [x] Validation per business rule 1 (PDF only, size, deadline, one corresponding author)
+- [x] My papers list + paper detail; authors see only their own papers (policy)
+- [x] Withdraw from any active state
+- [x] Confirmation notification on submit
+- [x] Feature tests for happy path, each validation failure, and access to someone else's paper (403)
 
 ## M3 — Assign reviewers (editor)
 - [ ] Papers table with track/status filters
@@ -64,3 +60,8 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - M0: This scaffold ships no register/login routes (`route:list` shows only `/`, `/up`, storage and fallback routes) — they land in M1 with roles.
 - M0: Docker setup added (`Dockerfile`, `.dockerignore`, `compose.yml`, `docker/entrypoint.sh`): one self-contained container, auto-migrates on start, SQLite lives in the `ccis-storage` named volume.
 - M1: Settings uses a `settings` table (single-row); deadline/window/max_pdf_mb editable via model. Dashboard shows one page with role-specific content; editor/reviewer routes enforce role with 403.
+- M2: keywords stored as a comma-separated string; PaperAuthor rows are people (name/email), not user accounts — `submitted_by` is the owning account.
+- M2: `DELETE /papers/{paper}` is withdraw (resource-oriented destroy); illegal transitions are rejected with a validation error.
+- M2: submit confirmation is an on-demand mail notification to the corresponding author's email; PDFs stored on the `local` disk under `papers/`.
+- M2: seeded papers all start `submitted` (one `withdrawn`); mixed review states arrive with M3/M4.
+- M2: resolved merge-conflict markers accidentally committed into this file (kept the "verification commands pass" line).

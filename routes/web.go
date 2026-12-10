@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/dashboard"
+	"app/handlers/papers"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/welcome"
@@ -27,6 +28,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/dashboard", dashboard.Author).Name("dashboard.author")
 		route.Get("/dashboard/editor", dashboard.Editor).Name("dashboard.editor")
 		route.Get("/dashboard/reviewer", dashboard.Reviewer).Name("dashboard.reviewer")
+
+		route.Get("/papers", papers.Index).Name("papers.index")
+		route.Get("/papers/create", papers.Create).Name("papers.create")
+		route.Post("/papers", papers.Store).Name("papers.store")
+		route.Get("/papers/{paper}", papers.Show).Name("papers.show")
+		route.Delete("/papers/{paper}", papers.Destroy).Name("papers.destroy")
+		route.Get("/papers/{paper}/file", papers.File).Name("papers.file")
 	})
 
 	route.Get("/", welcome.Show)
