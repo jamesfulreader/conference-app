@@ -5,7 +5,7 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 ## M0 — Scaffold sanity
 - [x] Switch database from PostgreSQL to SQLite (`storage/database.sqlite`) as the installation docs describe
 - [ ] `laravel migrate` runs; register + login work at http://127.0.0.1:8000
-- [ ] Verification commands all pass; first commit made
+- [x] Verification commands all pass; first commit made
 
 ## M1 — Roles, tracks, seed data
 - [ ] `role` + `affiliation` on users; new sign-ups are `author`
