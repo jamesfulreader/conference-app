@@ -6,7 +6,7 @@ export default function Register() {
         email: '',
         affiliation: '',
         password: '',
-        password_confirm: '',
+        password_confirmation: '',
     });
 
     function handleSubmit(e: React.FormEvent) {
@@ -74,14 +74,14 @@ export default function Register() {
                             {errors.password && <p className="mt-1 text-sm text-red-600">{errors.password}</p>}
                         </div>
                         <div>
-                            <label htmlFor="password_confirm" className="block text-sm font-medium text-gray-700">
+                            <label htmlFor="password_confirmation" className="block text-sm font-medium text-gray-700">
                                 Confirm Password
                             </label>
                             <input
-                                id="password_confirm"
+                                id="password_confirmation"
                                 type="password"
-                                value={data.password_confirm}
-                                onChange={(e) => setData('password_confirm', e.target.value)}
+                                value={data.password_confirmation}
+                                onChange={(e) => setData('password_confirmation', e.target.value)}
                                 className="mt-1 block w-full rounded border-gray-300 shadow-sm"
                             />
                         </div>
