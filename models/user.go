@@ -8,6 +8,15 @@ import (
 	"go.laravel.com/auth"
 )
 
+type Role string
+
+const (
+	Author   Role = "author"
+	Reviewer Role = "reviewer"
+	Editor   Role = "editor"
+	Chair    Role = "chair"
+)
+
 type User struct {
 	ID              int64      `json:"id"`
 	Name            string     `json:"name"`
@@ -15,8 +24,12 @@ type User struct {
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
+	Role            Role       `json:"role" db:",default"`
+	Affiliation     *string    `json:"affiliation"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+
+	ReviewerTracks []ReviewerTrack `json:"-" model:"has_many"`
 }
 
 func (u User) AuthIdentifier() string {

@@ -5,15 +5,19 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 ## M0 — Scaffold sanity
 - [x] Switch database from PostgreSQL to SQLite (`storage/database.sqlite`) as the installation docs describe
 - [ ] `laravel migrate` runs; register + login work at http://127.0.0.1:8000
+<<<<<<< ours
 - [x] Verification commands all pass; first commit made
+=======
+- [ ] Full verification (`npm run types:check && npm run check` needs local Node install)
+>>>>>>> theirs
 
 ## M1 — Roles, tracks, seed data
-- [ ] `role` + `affiliation` on users; new sign-ups are `author`
-- [ ] Track model + migration + factory; ReviewerTrack link
-- [ ] Settings (submission deadline, review window 21 days, max PDF size)
-- [ ] Role-based nav and a dashboard page per role
-- [ ] Seeder per the spec (chair, editors, reviewers, authors, tracks, papers)
-- [ ] Feature tests: role gates (an author can't open editor pages, etc.)
+- [x] `role` + `affiliation` on users; new sign-ups are `author`
+- [x] Track model + migration + factory; ReviewerTrack link
+- [x] Settings (submission deadline, review window 21 days, max PDF size)
+- [x] Role-based nav and a dashboard page per role
+- [x] Seeder per the spec (chair, editors, reviewers, authors, tracks — papers in M2)
+- [x] Feature tests: role gates (an author can't open editor pages, etc.)
 
 ## M2 — Submit paper (author)
 - [ ] Paper + PaperAuthor models, migrations, factories
@@ -59,3 +63,4 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 <!-- One line per assumption the agent made, e.g. "M2: keywords stored as comma-separated string." -->
 - M0: This scaffold ships no register/login routes (`route:list` shows only `/`, `/up`, storage and fallback routes) — they land in M1 with roles.
 - M0: Docker setup added (`Dockerfile`, `.dockerignore`, `compose.yml`, `docker/entrypoint.sh`): one self-contained container, auto-migrates on start, SQLite lives in the `ccis-storage` named volume.
+- M1: Settings uses a `settings` table (single-row); deadline/window/max_pdf_mb editable via model. Dashboard shows one page with role-specific content; editor/reviewer routes enforce role with 403.
