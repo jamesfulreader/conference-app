@@ -25,11 +25,11 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - [x] Feature tests for happy path, each validation failure, and access to someone else's paper (403)
 
 ## M3 — Assign reviewers (editor)
-- [ ] Papers table with track/status filters
-- [ ] Assign screen showing each reviewer's tracks and active load
-- [ ] Enforce: exactly 2 reviewers, ≤4 active per reviewer, no conflict of interest; due date = today + window
-- [ ] Paper moves `submitted → under_review`; reviewers notified
-- [ ] Feature tests for each rule
+- [x] Papers table with track/status filters
+- [x] Assign screen showing each reviewer's tracks and active load
+- [x] Enforce: exactly 2 reviewers, ≤4 active per reviewer, no conflict of interest; due date = today + window
+- [x] Paper moves `submitted → under_review`; reviewers notified
+- [x] Feature tests for each rule
 
 ## M4 — Reviews (reviewer)
 - [ ] Reviewer sets 1–3 preferred tracks
@@ -65,3 +65,5 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - M2: submit confirmation is an on-demand mail notification to the corresponding author's email; PDFs stored on the `local` disk under `papers/`.
 - M2: seeded papers all start `submitted` (one `withdrawn`); mixed review states arrive with M3/M4.
 - M2: resolved merge-conflict markers accidentally committed into this file (kept the "verification commands pass" line).
+- M3: `papers.Index` at `/papers` is role-aware — editors/chairs see every paper plus track/status filters, everyone else sees only their own (nav "Papers" points here).
+- M3: assigning picks exactly 2 distinct reviewers at once for a paper with no active reviews (unique reviewer per paper); due date = assignment day + `review_window_days`; reviewers notified on demand by email with no author details. Filling an open slot after a decline lands with M4.

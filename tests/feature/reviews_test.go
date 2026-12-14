@@ -1,0 +1,273 @@
+package feature_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/notificationtest"
+
+	"app/database/factories"
+	"app/models"
+	"app/notifications"
+	"app/tests"
+)
+
+func assignValues(reviewerIDs ...int64) url.Values {
+	values := url.Values{}
+	for i, id := range reviewerIDs {
+		values.Set(fmt.Sprintf("reviewer_ids[%d]", i), strconv.FormatInt(id, 10))
+	}
+	return values
+}
+
+func TestEditorCanAssignTwoReviewers(t *testing.T) {
+	client := tests.New(t)
+	sent := notificationtest.New(client)
+	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+	owner := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
+	paper := client.Create(factories.Paper.For("user", owner), func(p *models.Paper) {
+		p.Title = "Greener Data Centres"
+	})
+	reviewerA := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+	client.Create(factories.Settings, func(s *models.Settings) { s.ReviewWindowDays = 10 })
+
+	client.FreezeSecond()
+	now := client.Now()
+
+	client.ActingAs(&editor).
+		Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(reviewerA.ID, reviewerB.ID)).
+		AssertRedirect(fmt.Sprintf("/papers/%d", paper.ID)).
+		AssertFlash("status", "Reviewers assigned. Both reviewers have been notified.")
+
+	wantDue := now.AddDate(0, 0, 10)
+	for _, reviewer := range []models.User{reviewerA, reviewerB} {
+		review, err := model.Query[models.Review]().
+			WhereEq("paper_id", paper.ID).
+			WhereEq("reviewer_id", reviewer.ID).
+			First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if review.Status != models.ReviewAssigned {
+			t.Errorf("review status = %s, want assigned", review.Status)
+		}
+
+		if review.DueAt.Unix() != wantDue.Unix() {
+			t.Errorf("review due_at = %s, want %s", review.DueAt, wantDue)
+		}
+
+		sent.AssertSent(func(s notificationtest.Sent[notifications.ReviewAssigned]) bool {
+			return s.Mail != nil &&
+				s.Mail.HasTo(reviewer.Email) &&
+				strings.Contains(s.Mail.Subject, "Greener Data Centres") &&
+				strings.Contains(s.Mail.Text, "Greener Data Centres") &&
+				!strings.Contains(s.Mail.Text, owner.Name) &&
+				!strings.Contains(s.Mail.Text, owner.Email)
+		})
+	}
+
+	client.AssertDatabaseHas("papers", db.Values{"id": paper.ID, "status": "under_review"})
+}
+
+func TestAssignRequiresExactlyTwoDistinctReviewers(t *testing.T) {
+	client := tests.New(t)
+	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+	paper := client.Create(factories.Paper)
+	reviewerA := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+
+	t.Run("one reviewer", func(t *testing.T) {
+		client.ActingAs(&editor).
+			Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(reviewerA.ID)).
+			AssertInvalid("reviewer_ids")
+	})
+
+	t.Run("three reviewers", func(t *testing.T) {
+		reviewerC := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+		client.ActingAs(&editor).
+			Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(reviewerA.ID, reviewerB.ID, reviewerC.ID)).
+			AssertInvalid("reviewer_ids")
+	})
+
+	t.Run("the same reviewer twice", func(t *testing.T) {
+		client.ActingAs(&editor).
+			Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(reviewerA.ID, reviewerA.ID)).
+			AssertInvalid("reviewer_ids")
+	})
+
+	client.AssertDatabaseCount("reviews", 0)
+}
+
+func TestCannotAssignAReviewerWithAFullLoad(t *testing.T) {
+	client := tests.New(t)
+	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+	paper := client.Create(factories.Paper)
+	busy := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+	client.CreateMany(4, factories.Review.For("reviewer", busy))
+	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+
+	client.ActingAs(&editor).
+		Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(busy.ID, reviewerB.ID)).
+		AssertInvalid("reviewer_ids")
+
+	client.AssertDatabaseCount("reviews", 4)
+}
+
+func TestCannotAssignAConflictOfInterestReviewer(t *testing.T) {
+	t.Run("the submitting author", func(t *testing.T) {
+		client := tests.New(t)
+		editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+		owner := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+		paper := client.Create(factories.Paper.For("user", owner))
+		reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+
+		client.ActingAs(&editor).
+			Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(owner.ID, reviewerB.ID)).
+			AssertInvalid("reviewer_ids")
+
+		client.AssertDatabaseCount("reviews", 0)
+	})
+
+	t.Run("a co-author", func(t *testing.T) {
+		client := tests.New(t)
+		editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+		paper := client.Create(factories.Paper)
+		coauthor := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+		client.Create(factories.PaperAuthor.For("paper", paper), func(a *models.PaperAuthor) {
+			a.Email = coauthor.Email
+		})
+		reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+
+		client.ActingAs(&editor).
+			Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(coauthor.ID, reviewerB.ID)).
+			AssertInvalid("reviewer_ids")
+
+		client.AssertDatabaseCount("reviews", 0)
+	})
+}
+
+func TestCannotAssignANonReviewer(t *testing.T) {
+	client := tests.New(t)
+	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+	paper := client.Create(factories.Paper)
+	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
+	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+
+	client.ActingAs(&editor).
+		Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(author.ID, reviewerB.ID)).
+		AssertInvalid("reviewer_ids")
+
+	client.AssertDatabaseCount("reviews", 0)
+}
+
+func TestCannotAssignReviewersToAFullPaper(t *testing.T) {
+	client := tests.New(t)
+	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+	paper := client.Create(factories.Paper)
+	client.CreateMany(2, factories.Review.For("paper", paper))
+	reviewerA := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+
+	client.ActingAs(&editor).
+		Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(reviewerA.ID, reviewerB.ID)).
+		AssertInvalid("paper")
+
+	client.AssertDatabaseCount("reviews", 2)
+}
+
+func TestCannotAssignReviewersToAClosedPaper(t *testing.T) {
+	client := tests.New(t)
+	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+	paper := client.Create(factories.Paper.State(factories.Withdrawn))
+	reviewerA := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+
+	client.ActingAs(&editor).
+		Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(reviewerA.ID, reviewerB.ID)).
+		AssertInvalid("paper")
+
+	client.AssertDatabaseCount("reviews", 0)
+}
+
+func TestOnlyEditorsCanAssignReviewers(t *testing.T) {
+	client := tests.New(t)
+	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
+	paper := client.Create(factories.Paper)
+	reviewerA := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+
+	client.Get(fmt.Sprintf("/papers/%d/reviews/create", paper.ID)).AssertRedirect("/login")
+
+	client.ActingAs(&author).
+		Get(fmt.Sprintf("/papers/%d/reviews/create", paper.ID)).
+		AssertStatus(http.StatusForbidden)
+	client.ActingAs(&author).
+		Post(fmt.Sprintf("/papers/%d/reviews", paper.ID), assignValues(reviewerA.ID, reviewerB.ID)).
+		AssertStatus(http.StatusForbidden)
+
+	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
+	client.ActingAs(&reviewer).
+		Get(fmt.Sprintf("/papers/%d/reviews/create", paper.ID)).
+		AssertStatus(http.StatusForbidden)
+
+	chair := client.Create(factories.User, func(u *models.User) { u.Role = models.Chair })
+	client.ActingAs(&chair).
+		Get(fmt.Sprintf("/papers/%d/reviews/create", paper.ID)).
+		AssertInertia("Reviews/Create")
+
+	client.AssertDatabaseCount("reviews", 0)
+}
+
+func TestAssignScreenShowsReviewerLoadAndTracks(t *testing.T) {
+	client := tests.New(t)
+	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+	track := client.Create(factories.Track)
+	paper := client.Create(factories.Paper.For("track", track))
+	reviewer := client.Create(factories.User, func(u *models.User) {
+		u.Role = models.Reviewer
+		u.Name = "Pat Reviewer"
+	})
+	client.Create(factories.ReviewerTrack.For("user", reviewer).For("track", track))
+	client.CreateMany(2, factories.Review.For("reviewer", reviewer))
+
+	res := client.ActingAs(&editor).
+		Get(fmt.Sprintf("/papers/%d/reviews/create", paper.ID)).
+		AssertInertia("Reviews/Create")
+
+	type candidateView struct {
+		ID            int64    `json:"id"`
+		Name          string   `json:"name"`
+		Tracks        []string `json:"tracks"`
+		ActiveReviews int64    `json:"active_reviews"`
+		TrackMatch    bool     `json:"track_match"`
+	}
+
+	candidates := res.Prop[[]candidateView]("reviewers")
+	found := false
+	for _, c := range candidates {
+		if c.ID != reviewer.ID {
+			continue
+		}
+
+		found = true
+		if c.Name != "Pat Reviewer" || c.ActiveReviews != 2 {
+			t.Errorf("candidate = %+v, want Pat Reviewer with 2 active reviews", c)
+		}
+
+		if len(c.Tracks) != 1 || c.Tracks[0] != track.Name || !c.TrackMatch {
+			t.Errorf("candidate tracks = %+v, want [%s] with track match", c.Tracks, track.Name)
+		}
+	}
+
+	if !found {
+		t.Errorf("candidates = %+v, want reviewer %d", candidates, reviewer.ID)
+	}
+}

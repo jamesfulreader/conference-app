@@ -11,6 +11,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/papers"
 	"app/handlers/registrations"
+	"app/handlers/reviews"
 	"app/handlers/sessions"
 	"app/handlers/welcome"
 )
@@ -35,6 +36,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/papers/{paper}", papers.Show).Name("papers.show")
 		route.Delete("/papers/{paper}", papers.Destroy).Name("papers.destroy")
 		route.Get("/papers/{paper}/file", papers.File).Name("papers.file")
+		route.Get("/papers/{paper}/reviews/create", reviews.Create).Name("reviews.create")
+		route.Post("/papers/{paper}/reviews", reviews.Store).Name("reviews.store")
 	})
 
 	route.Get("/", welcome.Show)

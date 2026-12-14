@@ -38,6 +38,7 @@ type Paper struct {
 	User    *User         `json:"user,omitzero" model:"belongs_to,foreign_key=submitted_by"`
 	Track   *Track        `json:"track,omitzero" model:"belongs_to"`
 	Authors []PaperAuthor `json:"authors,omitzero" model:"has_many"`
+	Reviews []Review      `json:"reviews,omitzero" model:"has_many"`
 }
 
 // CanTransition reports whether a paper may move from one status to another.
@@ -83,5 +84,11 @@ func ViewPaper(paper *Paper) auth.Ability[User] {
 func WithdrawPaper(paper *Paper) auth.Ability[User] {
 	return func(_ context.Context, user *User) error {
 		return auth.Allow(user.ID == paper.SubmittedBy)
+	}
+}
+
+func AssignReviewers(paper *Paper) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(user.Role == Editor || user.Role == Chair)
 	}
 }

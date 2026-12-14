@@ -12,4 +12,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000006_create_settings_table", Run: createSettingsTable},
 	{Name: "0001_01_01_000007_create_papers_table", Run: createPapersTable},
 	{Name: "0001_01_01_000008_create_paper_authors_table", Run: createPaperAuthorsTable},
+	{Name: "0001_01_01_000009_create_reviews_table", Run: createReviewsTable},
 }

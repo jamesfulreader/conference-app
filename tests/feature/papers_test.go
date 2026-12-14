@@ -261,6 +261,55 @@ func TestAuthorCanWithdrawAnActivePaper(t *testing.T) {
 	client.AssertDatabaseHas("papers", db.Values{"id": paper.ID, "status": "withdrawn"})
 }
 
+func TestEditorsSeeAllPapers(t *testing.T) {
+	client := tests.New(t)
+	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+	stranger := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
+	mine := client.Create(factories.Paper.For("user", editor), func(p *models.Paper) {
+		p.Title = "Editor Paper"
+	})
+	theirs := client.Create(factories.Paper.For("user", stranger), func(p *models.Paper) {
+		p.Title = "Someone Elses Paper"
+	})
+
+	res := client.ActingAs(&editor).Get("/papers").AssertInertia("Papers/Index")
+
+	papers := res.Prop[[]models.Paper]("papers")
+	if len(papers) != 2 {
+		t.Fatalf("papers = %+v, want both papers", papers)
+	}
+
+	ids := map[int64]bool{papers[0].ID: true, papers[1].ID: true}
+	if !ids[mine.ID] || !ids[theirs.ID] {
+		t.Errorf("papers = %+v, want papers %d and %d", papers, mine.ID, theirs.ID)
+	}
+}
+
+func TestEditorsCanFilterPapersByTrackAndStatus(t *testing.T) {
+	client := tests.New(t)
+	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
+	track := client.Create(factories.Track)
+	otherTrack := client.Create(factories.Track)
+	inTrack := client.Create(factories.Paper.For("user", editor).For("track", track), func(p *models.Paper) {
+		p.Title = "In Track"
+	})
+	client.Create(factories.Paper.For("user", editor).For("track", otherTrack), func(p *models.Paper) {
+		p.Title = "Other Track"
+	})
+	client.Create(factories.Paper.For("user", editor).For("track", track).State(factories.Withdrawn), func(p *models.Paper) {
+		p.Title = "Withdrawn In Track"
+	})
+
+	res := client.ActingAs(&editor).
+		Get(fmt.Sprintf("/papers?track_id=%d&status=submitted", track.ID)).
+		AssertInertia("Papers/Index")
+
+	papers := res.Prop[[]models.Paper]("papers")
+	if len(papers) != 1 || papers[0].ID != inTrack.ID {
+		t.Errorf("papers = %+v, want only paper %d", papers, inTrack.ID)
+	}
+}
+
 func TestAuthorCannotWithdrawAWithdrawnPaper(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })

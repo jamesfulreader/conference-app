@@ -107,23 +107,56 @@ func beforeDeadline(deadline *time.Time) rule.Func {
 	}
 }
 
+type PaperFilters struct {
+	TrackID int64  `json:"track_id"`
+	Status  string `json:"status"`
+}
+
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 
-	papers, err := model.Query[models.Paper]().
-		WhereEq("submitted_by", user.ID).
-		With("track").
-		OrderByDesc("submitted_at").
-		OrderByDesc("id").
-		Get(r)
+	filters := PaperFilters{}
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+
+	papers, err := indexQuery(user, filters).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	tracks, err := model.Query[models.Track]().OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Papers/Index", inertia.Props{
-		"user":   user,
-		"papers": papers,
+		"user":    user,
+		"papers":  papers,
+		"tracks":  tracks,
+		"filters": filters,
 	})
+}
+
+func indexQuery(user *models.User, filters PaperFilters) *model.Builder[models.Paper] {
+	query := model.Query[models.Paper]().
+		With("track").
+		OrderByDesc("submitted_at").
+		OrderByDesc("id")
+
+	if user.Role != models.Editor && user.Role != models.Chair {
+		query = query.WhereEq("submitted_by", user.ID)
+	}
+
+	if filters.TrackID != 0 {
+		query = query.WhereEq("track_id", filters.TrackID)
+	}
+
+	if filters.Status != "" {
+		query = query.WhereEq("status", filters.Status)
+	}
+
+	return query
 }
 
 func Create(r *web.Request) *web.Response {
