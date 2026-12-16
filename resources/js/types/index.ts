@@ -61,3 +61,58 @@ export function statusLabel(status: string): string {
 export function statusClass(status: string): string {
     return statusClasses[status] ?? 'bg-gray-100 text-gray-800';
 }
+
+export type ReviewStatus = 'assigned' | 'accepted' | 'declined' | 'submitted';
+
+export const reviewStatusLabels: Record<string, string> = {
+    assigned: 'Assigned',
+    accepted: 'Accepted',
+    declined: 'Declined',
+    submitted: 'Submitted',
+};
+
+export const reviewStatusClasses: Record<string, string> = {
+    assigned: 'bg-yellow-100 text-yellow-800',
+    accepted: 'bg-blue-100 text-blue-800',
+    declined: 'bg-red-100 text-red-800',
+    submitted: 'bg-green-100 text-green-800',
+};
+
+export function reviewStatusLabel(status: string): string {
+    return reviewStatusLabels[status] ?? status;
+}
+
+export function reviewStatusClass(status: string): string {
+    return reviewStatusClasses[status] ?? 'bg-gray-100 text-gray-800';
+}
+
+export interface PaperBrief {
+    id: number;
+    title: string;
+    abstract: string;
+    keywords: string | null;
+    track_name: string;
+}
+
+export interface MyReview {
+    id: number;
+    status: ReviewStatus;
+    due_at: string;
+    submitted_at: string | null;
+    paper: PaperBrief;
+}
+
+export interface Review {
+    id: number;
+    status: ReviewStatus;
+    due_at: string;
+    submitted_at: string | null;
+    originality_score: number | null;
+    technical_quality_score: number | null;
+    relevance_score: number | null;
+    presentation_score: number | null;
+    recommendation: string | null;
+    comments_to_author: string | null;
+    confidential_comments_to_editor: string | null;
+    decline_reason: string | null;
+}

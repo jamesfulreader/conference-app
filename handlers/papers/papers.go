@@ -112,6 +112,11 @@ type PaperFilters struct {
 	Status  string `json:"status"`
 }
 
+type ReviewLoad struct {
+	PaperID int64 `json:"paper_id"`
+	Active  int64 `json:"active"`
+}
+
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 
@@ -130,12 +135,54 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	loads := []ReviewLoad{}
+	if user.Role == models.Editor || user.Role == models.Chair {
+		loads, err = activeReviewLoads(r, papers)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	return inertia.Render("Papers/Index", inertia.Props{
-		"user":    user,
-		"papers":  papers,
-		"tracks":  tracks,
-		"filters": filters,
+		"user":         user,
+		"papers":       papers,
+		"tracks":       tracks,
+		"filters":      filters,
+		"review_loads": loads,
 	})
+}
+
+func activeReviewLoads(r *web.Request, papers []models.Paper) ([]ReviewLoad, error) {
+	if len(papers) == 0 {
+		return []ReviewLoad{}, nil
+	}
+
+	ids := make([]int64, 0, len(papers))
+	for _, paper := range papers {
+		ids = append(ids, paper.ID)
+	}
+
+	reviews, err := model.Query[models.Review]().
+		WhereIn("paper_id", ids).
+		WhereIn("status", models.ActiveReviewStatuses()).
+		Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	counts := map[int64]int64{}
+	for _, review := range reviews {
+		counts[review.PaperID]++
+	}
+
+	loads := make([]ReviewLoad, 0, len(counts))
+	for _, paper := range papers {
+		if counts[paper.ID] > 0 {
+			loads = append(loads, ReviewLoad{PaperID: paper.ID, Active: counts[paper.ID]})
+		}
+	}
+
+	return loads, nil
 }
 
 func indexQuery(user *models.User, filters PaperFilters) *model.Builder[models.Paper] {
@@ -293,7 +340,7 @@ func File(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := auth.Authorize(r, models.ViewPaper(&paper)); err != nil {
+	if err := auth.Authorize(r, models.ViewPaperFile(&paper)); err != nil {
 		return web.Fail(err)
 	}
 

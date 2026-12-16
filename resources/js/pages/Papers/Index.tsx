@@ -7,11 +7,17 @@ interface Filters {
     status: string;
 }
 
+interface ReviewLoad {
+    paper_id: number;
+    active: number;
+}
+
 interface Props {
     user: User;
     papers: Paper[];
     tracks: Track[];
     filters: Filters;
+    review_loads: ReviewLoad[];
 }
 
 const statusOptions = [
@@ -25,8 +31,9 @@ const statusOptions = [
     'withdrawn',
 ];
 
-export default function Index({ user, papers, tracks, filters }: Props) {
+export default function Index({ user, papers, tracks, filters, review_loads }: Props) {
     const isEditor = user.role === 'editor' || user.role === 'chair';
+    const activeByPaper = new Map(review_loads.map((load) => [load.paper_id, load.active]));
 
     return (
         <AppLayout user={user} title={isEditor ? 'Papers' : 'My papers'}>
@@ -126,6 +133,13 @@ export default function Index({ user, papers, tracks, filters }: Props) {
                                     >
                                         {statusLabel(paper.status)}
                                     </span>
+                                    {isEditor &&
+                                        paper.status === 'under_review' &&
+                                        (activeByPaper.get(paper.id) ?? 0) < 2 && (
+                                            <span className="ml-1 rounded bg-red-100 px-2 py-1 text-xs font-medium text-red-800">
+                                                Needs reviewer
+                                            </span>
+                                        )}
                                 </td>
                                 <td className="px-4 py-3 text-gray-700">
                                     {new Date(paper.submitted_at).toLocaleDateString()}

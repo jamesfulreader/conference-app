@@ -23,14 +23,16 @@ interface Props {
     paper: Paper;
     reviewers: Candidate[];
     assignments: Assignment[];
+    open_slots: number;
 }
 
-export default function Create({ user, paper, reviewers, assignments }: Props) {
+export default function Create({ user, paper, reviewers, assignments, open_slots }: Props) {
     const { data, setData, post, processing, errors } = useForm({
         reviewer_ids: [] as number[],
     });
 
     const fieldError = (key: string): string | undefined => (errors as Record<string, string>)[key];
+    const needsReplacement = assignments.some((assignment) => assignment.status === 'declined');
 
     function toggle(id: number) {
         if (data.reviewer_ids.includes(id)) {
@@ -38,7 +40,7 @@ export default function Create({ user, paper, reviewers, assignments }: Props) {
                 'reviewer_ids',
                 data.reviewer_ids.filter((x) => x !== id),
             );
-        } else if (data.reviewer_ids.length < 2) {
+        } else if (data.reviewer_ids.length < open_slots) {
             setData('reviewer_ids', [...data.reviewer_ids, id]);
         }
     }
@@ -88,8 +90,15 @@ export default function Create({ user, paper, reviewers, assignments }: Props) {
                 <div>
                     <h3 className="text-lg font-medium text-gray-900">Reviewers</h3>
                     <p className="mt-1 text-sm text-gray-600">
-                        Select exactly two reviewers. Reviewers with a matching track are listed first.
+                        {open_slots <= 0
+                            ? 'This paper already has its two reviewers.'
+                            : `Select exactly ${open_slots} ${open_slots === 1 ? 'reviewer' : 'reviewers'} to fill the open ${open_slots === 1 ? 'slot' : 'slots'}. Reviewers with a matching track are listed first.`}
                     </p>
+                    {needsReplacement && (
+                        <p className="mt-1 text-sm text-amber-700">
+                            A reviewer declined this assignment — a replacement is needed.
+                        </p>
+                    )}
                     {fieldError('reviewer_ids') && (
                         <p className="mt-1 text-sm text-red-600">{fieldError('reviewer_ids')}</p>
                     )}
@@ -107,7 +116,8 @@ export default function Create({ user, paper, reviewers, assignments }: Props) {
                         <tbody>
                             {reviewers.map((reviewer) => {
                                 const selected = data.reviewer_ids.includes(reviewer.id);
-                                const disabled = reviewer.conflicted || (!selected && data.reviewer_ids.length >= 2);
+                                const disabled =
+                                    reviewer.conflicted || (!selected && data.reviewer_ids.length >= open_slots);
 
                                 return (
                                     <tr key={reviewer.id} className="border-b last:border-0">
@@ -149,7 +159,7 @@ export default function Create({ user, paper, reviewers, assignments }: Props) {
 
                 <button
                     type="submit"
-                    disabled={processing || data.reviewer_ids.length !== 2}
+                    disabled={processing || open_slots <= 0 || data.reviewer_ids.length !== open_slots}
                     className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                 >
                     Assign reviewers

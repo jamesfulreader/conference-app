@@ -8,7 +8,8 @@
   `git add -A && git commit -m "<milestone>: <what changed>"`
 - When the spec is unclear, choose the simplest reasonable reading, keep going, and record it under
   **Decisions** at the bottom of `docs/BUILD_PLAN.md` (one line each).
-- Database is SQLite at `storage/database.sqlite`. To reset: delete that file and run `laravel migrate`, then reseed.
+- Database is SQLite. On the host it is `storage/database.sqlite` (reset: delete the file, `laravel migrate`, `laravel db:seed`).
+  In Docker it lives in the `ccis-storage` volume (reset: `docker compose exec app ./app migrate:fresh && docker compose exec app ./app db:seed`, or `docker compose down -v` to wipe everything).
 - Never commit `.env`. Never print or change `APP_KEY`.
 - Email: in local dev use whatever log/local mail driver the docs describe, so notifications show in the log, not real inboxes.
 - Keep the UI plain: Tailwind defaults, one layout with a nav that changes by role. Function over polish.

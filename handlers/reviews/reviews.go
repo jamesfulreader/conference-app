@@ -2,12 +2,10 @@ package reviews
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
@@ -20,44 +18,60 @@ import (
 	"app/notifications"
 )
 
-const (
-	maxActiveReviews     = 4
-	reviewWindowDaysFall = 21
-)
-
-type AssignReviewers struct {
-	ReviewerIDs []int64 `json:"reviewer_ids"`
+// PaperBrief carries the submission details a reviewer may see. Blind review
+// means no author names, emails or affiliations ever reach these props.
+type PaperBrief struct {
+	ID        int64   `json:"id"`
+	Title     string  `json:"title"`
+	Abstract  string  `json:"abstract"`
+	Keywords  *string `json:"keywords"`
+	TrackName string  `json:"track_name"`
 }
 
-func (f *AssignReviewers) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.ReviewerIDs, rule.Required, exactlyTwoDistinct(f.ReviewerIDs)),
-	)
+type MyReview struct {
+	ID          int64               `json:"id"`
+	Status      models.ReviewStatus `json:"status"`
+	DueAt       time.Time           `json:"due_at"`
+	SubmittedAt *time.Time          `json:"submitted_at"`
+	Paper       PaperBrief          `json:"paper"`
 }
 
-type Candidate struct {
-	ID            int64    `json:"id"`
-	Name          string   `json:"name"`
-	Email         string   `json:"email"`
-	Tracks        []string `json:"tracks"`
-	ActiveReviews int64    `json:"active_reviews"`
-	Conflicted    bool     `json:"conflicted"`
-	TrackMatch    bool     `json:"track_match"`
-}
+func Index(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
 
-type Assignment struct {
-	ReviewerName string              `json:"reviewer_name"`
-	Status       models.ReviewStatus `json:"status"`
-	DueAt        time.Time           `json:"due_at"`
-}
-
-func Create(r *web.Request) *web.Response {
-	paper, err := model.FromRoute[models.Paper](r, "paper")
+	rows, err := model.Query[models.Review]().
+		WhereEq("reviewer_id", user.ID).
+		With("paper.track").
+		OrderBy("due_at").
+		OrderBy("id").
+		Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if err := auth.Authorize(r, models.AssignReviewers(&paper)); err != nil {
+	reviews := make([]MyReview, 0, len(rows))
+	for i := range rows {
+		reviews = append(reviews, myReviewRow(&rows[i]))
+	}
+
+	return inertia.Render("Reviews/Index", inertia.Props{
+		"user":    user,
+		"reviews": reviews,
+	})
+}
+
+func Show(r *web.Request) *web.Response {
+	review, err := model.FromRoute[models.Review](r, "review")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.ViewReview(&review)); err != nil {
+		return web.Fail(err)
+	}
+
+	paper, err := model.Find[models.Paper](r, review.PaperID)
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -65,308 +79,184 @@ func Create(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	candidates, err := candidateRows(r, &paper)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	assignments, err := assignmentRows(r, paper.ID)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	return inertia.Render("Reviews/Create", inertia.Props{
-		"user":        models.CurrentUser(r),
-		"paper":       paper,
-		"reviewers":   candidates,
-		"assignments": assignments,
+	return inertia.Render("Reviews/Show", inertia.Props{
+		"user":   models.CurrentUser(r),
+		"review": review,
+		"paper":  paperBrief(&paper),
 	})
 }
 
-func Store(r *web.Request) *web.Response {
-	paper, err := model.FromRoute[models.Paper](r, "paper")
+type UpdateReview struct {
+	OriginalityScore             int64                 `json:"originality_score"`
+	TechnicalQualityScore        int64                 `json:"technical_quality_score"`
+	RelevanceScore               int64                 `json:"relevance_score"`
+	PresentationScore            int64                 `json:"presentation_score"`
+	Recommendation               models.Recommendation `json:"recommendation"`
+	CommentsToAuthor             *string               `json:"comments_to_author"`
+	ConfidentialCommentsToEditor *string               `json:"confidential_comments_to_editor"`
+}
+
+func (f *UpdateReview) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.OriginalityScore, rule.Required, rule.Between(1, 5)),
+		rule.Field(&f.TechnicalQualityScore, rule.Required, rule.Between(1, 5)),
+		rule.Field(&f.RelevanceScore, rule.Required, rule.Between(1, 5)),
+		rule.Field(&f.PresentationScore, rule.Required, rule.Between(1, 5)),
+		rule.Field(&f.Recommendation,
+			rule.Required,
+			rule.In(models.RecommendAccept, models.RecommendRevise, models.RecommendReject),
+		),
+		rule.Field(&f.CommentsToAuthor, rule.Max(10000)),
+		rule.Field(&f.ConfidentialCommentsToEditor, rule.Max(10000)),
+	)
+}
+
+func Update(r *web.Request) *web.Response {
+	review, err := model.FromRoute[models.Review](r, "review")
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if err := auth.Authorize(r, models.AssignReviewers(&paper)); err != nil {
+	if err := auth.Authorize(r, models.UpdateReview(&review)); err != nil {
 		return web.Fail(err)
 	}
 
-	form, err := r.Validate[AssignReviewers]()
+	form, err := r.Validate[UpdateReview]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	reviewers, invalid, err := checkAssignment(r, &paper, form.ReviewerIDs)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if len(invalid) > 0 {
+	if invalid := checkReviewEditable(r, &review); len(invalid) > 0 {
 		return web.InvalidErrors(invalid)
 	}
 
-	dueAt, err := reviewDueDate(r)
-	if err != nil {
+	review.OriginalityScore = &form.OriginalityScore
+	review.TechnicalQualityScore = &form.TechnicalQualityScore
+	review.RelevanceScore = &form.RelevanceScore
+	review.PresentationScore = &form.PresentationScore
+	recommendation := form.Recommendation
+	review.Recommendation = &recommendation
+	review.CommentsToAuthor = form.CommentsToAuthor
+	review.ConfidentialCommentsToEditor = form.ConfidentialCommentsToEditor
+
+	if review.Status != models.ReviewSubmitted {
+		review.Status = models.ReviewSubmitted
+		now := date.Now(r)
+		review.SubmittedAt = &now
+	}
+
+	if err := model.Save(r, &review); err != nil {
 		return web.Fail(err)
 	}
 
-	assigned := make([]models.Review, 0, len(reviewers))
-	err = db.Transaction(r, func(ctx context.Context) error {
-		for _, reviewer := range reviewers {
-			review := models.Review{
-				PaperID:    paper.ID,
-				ReviewerID: reviewer.ID,
-				Status:     models.ReviewAssigned,
-				DueAt:      dueAt,
-			}
-			if err := model.Create(ctx, &review); err != nil {
-				return err
-			}
-
-			assigned = append(assigned, review)
-		}
-
-		if models.CanTransition(paper.Status, models.StatusUnderReview) {
-			paper.Status = models.StatusUnderReview
-			if err := model.Save(ctx, &paper); err != nil {
-				return err
-			}
-		}
-
-		return nil
-	})
-	if err != nil {
+	if err := completePaperIfReviewed(r, &review); err != nil {
 		return web.Fail(err)
 	}
 
-	for i, reviewer := range reviewers {
-		err := notification.Send(r, notifications.ReviewAssigned{Paper: paper, Review: assigned[i]}, notification.Routes{
-			"mail": mail.Addr(reviewer.Email, reviewer.Name),
-		})
-		if err != nil {
-			return web.Fail(err)
-		}
-	}
+	inertia.Flash(r, "status", "Review submitted. You can update it until the due date.")
 
-	inertia.Flash(r, "status", "Reviewers assigned. Both reviewers have been notified.")
-
-	return web.RedirectRoute("papers.show", "paper", paper.ID)
+	return web.RedirectRoute("reviews.show", "review", review.ID)
 }
 
-func exactlyTwoDistinct(ids []int64) rule.Func {
-	return func(_ context.Context, field validation.Field) error {
-		if len(ids) != 2 {
-			return field.Fail("Select exactly two reviewers.")
-		}
+// completePaperIfReviewed moves a paper to reviewed once both of its active
+// reviews are submitted, and lets the editors know a decision is due.
+func completePaperIfReviewed(r *web.Request, review *models.Review) error {
+	submitted, err := model.Query[models.Review]().
+		WhereEq("paper_id", review.PaperID).
+		WhereEq("status", models.ReviewSubmitted).
+		Count(r)
+	if err != nil {
+		return err
+	}
 
-		if ids[0] == ids[1] {
-			return field.Fail("Select two different reviewers.")
-		}
-
+	if submitted < reviewsPerPaper {
 		return nil
 	}
+
+	paper, err := model.Find[models.Paper](r, review.PaperID)
+	if err != nil {
+		return err
+	}
+
+	if !models.CanTransition(paper.Status, models.StatusReviewed) {
+		return nil
+	}
+
+	paper.Status = models.StatusReviewed
+	if err := model.Save(r, &paper); err != nil {
+		return err
+	}
+
+	return notifyEditors(r, &paper)
 }
 
-func checkAssignment(r *web.Request, paper *models.Paper, reviewerIDs []int64) ([]models.User, validation.Errors, error) {
-	var invalid validation.Errors
-
-	if paper.Status != models.StatusSubmitted && paper.Status != models.StatusUnderReview {
-		invalid.Add("paper", "This paper is not open for reviewer assignment.")
-	}
-
-	existing, err := model.Query[models.Review]().WhereEq("paper_id", paper.ID).Get(r)
-	if err != nil {
-		return nil, invalid, err
-	}
-
-	active := 0
-	already := map[int64]bool{}
-	for _, review := range existing {
-		if review.Status.IsActive() {
-			active++
-		}
-
-		already[review.ReviewerID] = true
-	}
-
-	if active != 0 {
-		invalid.Add("paper", "This paper already has its two reviewers.")
-	}
-
-	reviewers, err := model.Query[models.User]().WhereIn("id", reviewerIDs).Get(r)
-	if err != nil {
-		return nil, invalid, err
-	}
-
-	if len(reviewers) != len(reviewerIDs) {
-		invalid.Add("reviewer_ids", "One or more selected reviewers do not exist.")
-	}
-
-	conflicts, err := conflictEmails(r, paper)
-	if err != nil {
-		return nil, invalid, err
-	}
-
-	loads, err := activeLoads(r)
-	if err != nil {
-		return nil, invalid, err
-	}
-
-	for _, reviewer := range reviewers {
-		if reviewer.Role != models.Reviewer {
-			invalid.Add("reviewer_ids", fmt.Sprintf("%s is not a reviewer.", reviewer.Name))
-			continue
-		}
-
-		if conflicts[reviewer.Email] {
-			invalid.Add("reviewer_ids", "A reviewer cannot review their own paper or a paper they co-authored.")
-			continue
-		}
-
-		if already[reviewer.ID] {
-			invalid.Add("reviewer_ids", "A reviewer can only be assigned to a paper once.")
-			continue
-		}
-
-		if loads[reviewer.ID] >= maxActiveReviews {
-			invalid.Add("reviewer_ids", fmt.Sprintf("%s already has %d active reviews.", reviewer.Name, maxActiveReviews))
-		}
-	}
-
-	return reviewers, invalid, nil
-}
-
-func reviewDueDate(r *web.Request) (time.Time, error) {
-	windowDays := int64(reviewWindowDaysFall)
-
-	settings, err := model.Query[models.Settings]().First(r)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return date.Now(r).AddDate(0, 0, int(windowDays)), nil
-		}
-
-		return time.Time{}, err
-	}
-
-	if settings.ReviewWindowDays > 0 {
-		windowDays = settings.ReviewWindowDays
-	}
-
-	return date.Now(r).AddDate(0, 0, int(windowDays)), nil
-}
-
-func candidateRows(r *web.Request, paper *models.Paper) ([]Candidate, error) {
-	reviewers, err := model.Query[models.User]().
-		WhereEq("role", models.Reviewer).
-		With("reviewer_tracks.track").
-		OrderBy("name").
-		Get(r)
-	if err != nil {
-		return nil, err
-	}
-
-	loads, err := activeLoads(r)
-	if err != nil {
-		return nil, err
-	}
-
-	conflicts, err := conflictEmails(r, paper)
-	if err != nil {
-		return nil, err
-	}
-
-	rows := make([]Candidate, 0, len(reviewers))
-	for _, reviewer := range reviewers {
-		tracks := make([]string, 0, len(reviewer.ReviewerTracks))
-		trackMatch := false
-		for _, link := range reviewer.ReviewerTracks {
-			if link.Track == nil {
-				continue
-			}
-
-			tracks = append(tracks, link.Track.Name)
-			if link.TrackID == paper.TrackID {
-				trackMatch = true
-			}
-		}
-
-		rows = append(rows, Candidate{
-			ID:            reviewer.ID,
-			Name:          reviewer.Name,
-			Email:         reviewer.Email,
-			Tracks:        tracks,
-			ActiveReviews: loads[reviewer.ID],
-			Conflicted:    conflicts[reviewer.Email],
-			TrackMatch:    trackMatch,
-		})
-	}
-
-	return rows, nil
-}
-
-func assignmentRows(r *web.Request, paperID int64) ([]Assignment, error) {
-	reviews, err := model.Query[models.Review]().
-		WhereEq("paper_id", paperID).
-		With("reviewer").
+func notifyEditors(r *web.Request, paper *models.Paper) error {
+	editors, err := model.Query[models.User]().
+		WhereIn("role", []models.Role{models.Editor, models.Chair}).
 		OrderBy("id").
 		Get(r)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	rows := make([]Assignment, 0, len(reviews))
-	for _, review := range reviews {
-		name := ""
-		if review.Reviewer != nil {
-			name = review.Reviewer.Name
-		}
-
-		rows = append(rows, Assignment{
-			ReviewerName: name,
-			Status:       review.Status,
-			DueAt:        review.DueAt,
+	for _, editor := range editors {
+		err := notification.Send(r, notifications.PaperReviewed{Paper: *paper}, notification.Routes{
+			"mail": mail.Addr(editor.Email, editor.Name),
 		})
+		if err != nil {
+			return err
+		}
 	}
 
-	return rows, nil
+	return nil
 }
 
-func conflictEmails(r *web.Request, paper *models.Paper) (map[string]bool, error) {
-	emails := map[string]bool{}
+func checkReviewEditable(ctx context.Context, review *models.Review) validation.Errors {
+	var invalid validation.Errors
 
-	submitter, err := model.Find[models.User](r, paper.SubmittedBy)
-	if err != nil {
-		return nil, err
+	switch review.Status {
+	case models.ReviewAccepted, models.ReviewSubmitted:
+	case models.ReviewDeclined:
+		invalid.Add("review", "This assignment was declined.")
+		return invalid
+	default:
+		invalid.Add("review", "Accept the assignment before submitting a review.")
+		return invalid
 	}
 
-	emails[submitter.Email] = true
-
-	authors, err := model.Query[models.PaperAuthor]().WhereEq("paper_id", paper.ID).Get(r)
-	if err != nil {
-		return nil, err
+	if date.Now(ctx).After(review.DueAt) {
+		invalid.Add("review", "The review deadline has passed.")
 	}
 
-	for _, author := range authors {
-		emails[author.Email] = true
-	}
-
-	return emails, nil
+	return invalid
 }
 
-func activeLoads(r *web.Request) (map[int64]int64, error) {
-	reviews, err := model.Query[models.Review]().
-		WhereIn("status", []models.ReviewStatus{models.ReviewAssigned, models.ReviewAccepted, models.ReviewSubmitted}).
-		Get(r)
-	if err != nil {
-		return nil, err
+func myReviewRow(review *models.Review) MyReview {
+	row := MyReview{
+		ID:          review.ID,
+		Status:      review.Status,
+		DueAt:       review.DueAt,
+		SubmittedAt: review.SubmittedAt,
 	}
 
-	loads := map[int64]int64{}
-	for _, review := range reviews {
-		loads[review.ReviewerID]++
+	if review.Paper != nil {
+		row.Paper = paperBrief(review.Paper)
 	}
 
-	return loads, nil
+	return row
+}
+
+func paperBrief(paper *models.Paper) PaperBrief {
+	name := ""
+	if paper.Track != nil {
+		name = paper.Track.Name
+	}
+
+	return PaperBrief{
+		ID:        paper.ID,
+		Title:     paper.Title,
+		Abstract:  paper.Abstract,
+		Keywords:  paper.Keywords,
+		TrackName: name,
+	}
 }

@@ -20,6 +20,7 @@ export default function AppLayout({ user, children, title }: Props) {
         { label: 'Dashboard', href: '/dashboard', roles: ['author', 'reviewer', 'editor', 'chair'] },
         { label: 'My Papers', href: '/papers', roles: ['author'] },
         { label: 'Reviews', href: '/reviews', roles: ['reviewer'] },
+        { label: 'My Tracks', href: '/preferences', roles: ['reviewer'] },
         { label: 'Papers', href: '/papers', roles: ['editor', 'chair'] },
         { label: 'Tracks', href: '/tracks', roles: ['chair'] },
         { label: 'Users', href: '/users', roles: ['chair'] },

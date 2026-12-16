@@ -30,6 +30,8 @@ It is NOT PHP Laravel.
 
 ## Long-running processes
 
-The user runs `laravel dev` in their own terminal. Never start `laravel dev`, `npm run dev*`
-or `laravel reverb:start` yourself — they never exit and will block you.
-If you need to check something in the running app, ask the user to look at http://127.0.0.1:8000.
+This is a Docker container project: the user runs the app with `docker compose up --build`
+(see **Containerized runtime** in `AGENTS.md`; `laravel dev` on the host is the only alternative).
+Never start `docker compose up`, `laravel dev`, `npm run dev*` or `laravel reverb:start` yourself —
+they never exit and will block you. If you need to check something in the running app,
+ask the user to look at http://127.0.0.1:8000.

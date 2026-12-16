@@ -32,12 +32,12 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - [x] Feature tests for each rule
 
 ## M4 — Reviews (reviewer)
-- [ ] Reviewer sets 1–3 preferred tracks
-- [ ] Assigned papers list + PDF download — **no author data in props** (blind review)
-- [ ] Accept / decline (with reason / conflict of interest); editor sees a replacement is needed
-- [ ] Review form (scores, recommendation, comments to author, confidential comments); update until due date
-- [ ] When both reviews submitted → `reviewed`; editors notified
-- [ ] Feature tests, including one that asserts author names/emails are absent from reviewer responses
+- [x] Reviewer sets 1–3 preferred tracks
+- [x] Assigned papers list + PDF download — **no author data in props** (blind review)
+- [x] Accept / decline (with reason / conflict of interest); editor sees a replacement is needed
+- [x] Review form (scores, recommendation, comments to author, confidential comments); update until due date
+- [x] When both reviews submitted → `reviewed`; editors notified
+- [x] Feature tests, including one that asserts author names/emails are absent from reviewer responses
 
 ## M5 — Decisions and the rest of the life cycle
 - [ ] Editor decision: accept / reject / revise with note → author notified with comments_to_author only
@@ -47,7 +47,7 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - [ ] Status history shown on paper detail
 
 ## M6 — Reminders
-- [ ] Background job that emails reviewers with outstanding reviews 7 days and 1 day before due (use the queues/scheduling approach from the docs)
+- [ ] Background job that emails reviewers with outstanding reviews 7 days and 1 day before due (use the queues/scheduling approach from the docs; wire the worker/scheduler into the container — see **Containerized runtime** in `AGENTS.md`)
 - [ ] Test the job's selection logic with fixed dates
 
 ## M7 — Stretch (pick any)
@@ -67,3 +67,9 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - M2: resolved merge-conflict markers accidentally committed into this file (kept the "verification commands pass" line).
 - M3: `papers.Index` at `/papers` is role-aware — editors/chairs see every paper plus track/status filters, everyone else sees only their own (nav "Papers" points here).
 - M3: assigning picks exactly 2 distinct reviewers at once for a paper with no active reviews (unique reviewer per paper); due date = assignment day + `review_window_days`; reviewers notified on demand by email with no author details. Filling an open slot after a decline lands with M4.
+- M4: preferred tracks are set on `/preferences` (1–3 distinct tracks, reviewer role only) and replace the reviewer's previous choices.
+- M4: accept/decline is a `reviewresponses.Store` sub-resource (`POST /reviews/{review}/response`); decline requires a reason and is allowed after accepting, but no response changes a submitted review.
+- M4: "editor sees a replacement is needed" = "Needs reviewer" badge on the papers table (under_review with <2 active reviews) + the assign screen offers exactly the open slot count (1 fills a declined slot; a declined reviewer can't be re-assigned).
+- M4: reviewer-facing props use `PaperBrief`/row structs with no author fields; assigned reviewers may download the PDF (`ViewPaperFile`) but never open `papers.show`.
+- M4: the review form has no drafts — every save submits (scored 1–5 + recommendation required) and stays editable until `due_at`; the deadline check is `now > due_at`. Accept/decline is still allowed after the due date so the editor can free the slot.
+- M4: on each submit the handler counts submitted reviews for the paper; at 2 the paper transitions `under_review → reviewed` and every editor/chair gets an on-demand `PaperReviewed` email (same pattern as M2/M3).

@@ -26,7 +26,19 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
-- Run containerized: `docker compose up --build` (http://127.0.0.1:8000, override host port with `CCIS_PORT`); app commands inside: `docker compose exec app ./app <command>`; stop and wipe the database: `docker compose down -v`
+- Run containerized (the primary run target): `docker compose up --build` — details under **Containerized runtime** below
+
+## Containerized runtime
+
+The app ships as one self-contained Docker container (Go binary + built frontend + SQLite). Treat this as the way the app runs, and build every milestone so it works here:
+
+- The user starts the app with `docker compose up --build` on http://127.0.0.1:8000 (override the host port with `CCIS_PORT`). Never start it (or `laravel dev`) yourself — it never exits.
+- `docker/entrypoint.sh` runs `./app migrate --force` on every start, so schema changes land automatically on rebuild.
+- All state lives in the `ccis-storage` volume mounted at `/app/storage`: `database.sqlite`, uploaded paper PDFs (`papers/`), and logs. It survives rebuilds; `docker compose down -v` wipes it.
+- App commands and seeds run inside the container: `docker compose exec app ./app db:seed`, `docker compose exec app ./app migrate:fresh`, etc. Host-side `laravel ...` only touches the host's `storage/database.sqlite`, not the container's data.
+- Mail and notifications use the log mailer — show the user `docker compose logs -f app` instead of an inbox.
+- Frontend assets are baked into the image at build time; after `resources/js` changes the user must `docker compose up --build` to see them.
+- Background work (queue workers, `schedule:run`) does not run yet. When M6 adds reminders, wire the worker/scheduler into `docker/entrypoint.sh` or a second compose service sharing the `ccis-storage` volume — there is no host cron inside the container.
 
 ## Conventions
 

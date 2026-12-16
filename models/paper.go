@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 type PaperStatus string
@@ -78,6 +79,26 @@ func ViewPaper(paper *Paper) auth.Ability[User] {
 		}
 
 		return auth.Allow(user.ID == paper.SubmittedBy)
+	}
+}
+
+// ViewPaperFile allows assigned reviewers to download the submission too,
+// on top of the people who may view the paper itself.
+func ViewPaperFile(paper *Paper) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		if user.Role == Editor || user.Role == Chair || user.ID == paper.SubmittedBy {
+			return auth.Allow(true)
+		}
+
+		assigned, err := model.Query[Review]().
+			WhereEq("paper_id", paper.ID).
+			WhereEq("reviewer_id", user.ID).
+			Exists(ctx)
+		if err != nil {
+			return err
+		}
+
+		return auth.Allow(assigned)
 	}
 }
 
