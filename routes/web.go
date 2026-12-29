@@ -8,7 +8,10 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/camerareadies"
 	"app/handlers/dashboard"
+	"app/handlers/paperdecisions"
+	"app/handlers/paperresubmissions"
 	"app/handlers/papers"
 	"app/handlers/preferences"
 	"app/handlers/registrations"
@@ -41,6 +44,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/papers/{paper}", papers.Show).Name("papers.show")
 		route.Delete("/papers/{paper}", papers.Destroy).Name("papers.destroy")
 		route.Get("/papers/{paper}/file", papers.File).Name("papers.file")
+		route.Get("/papers/{paper}/decision/create", paperdecisions.Create).Name("paperdecisions.create")
+		route.Post("/papers/{paper}/decision", paperdecisions.Store).Name("paperdecisions.store")
+		route.Get("/papers/{paper}/resubmissions/create", paperresubmissions.Create).Name("paperresubmissions.create")
+		route.Post("/papers/{paper}/resubmissions", paperresubmissions.Store).Name("paperresubmissions.store")
+		route.Get("/papers/{paper}/camera-ready/create", camerareadies.Create).Name("camerareadies.create")
+		route.Post("/papers/{paper}/camera-ready", camerareadies.Store).Name("camerareadies.store")
 		route.Get("/papers/{paper}/reviews/create", reviews.Create).Name("reviews.create")
 		route.Post("/papers/{paper}/reviews", reviews.Store).Name("reviews.store")
 

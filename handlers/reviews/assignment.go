@@ -136,10 +136,7 @@ func Store(r *web.Request) *web.Response {
 		}
 
 		if models.CanTransition(paper.Status, models.StatusUnderReview) {
-			paper.Status = models.StatusUnderReview
-			if err := model.Save(ctx, &paper); err != nil {
-				return err
-			}
+			return models.Transition(ctx, &paper, models.StatusUnderReview, nil, nil)
 		}
 
 		return nil

@@ -182,8 +182,7 @@ func completePaperIfReviewed(r *web.Request, review *models.Review) error {
 		return nil
 	}
 
-	paper.Status = models.StatusReviewed
-	if err := model.Save(r, &paper); err != nil {
+	if err := models.Transition(r, &paper, models.StatusReviewed, nil, nil); err != nil {
 		return err
 	}
 

@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"go.laravel.com/auth"
@@ -61,6 +62,36 @@ func CanTransition(from, to PaperStatus) bool {
 	}
 }
 
+// Transition moves a paper to a new status through CanTransition, persisting the
+// change and appending a row to paper_status_events so the life cycle has an
+// audit trail. The optional note is stored on the history row.
+func Transition(ctx context.Context, paper *Paper, to PaperStatus, actor *User, note *string) error {
+	if !CanTransition(paper.Status, to) {
+		return fmt.Errorf("illegal transition from %s to %s", paper.Status, to)
+	}
+
+	from := paper.Status
+	paper.Status = to
+	if err := model.Save(ctx, paper); err != nil {
+		return err
+	}
+
+	var actorID *int64
+	if actor != nil {
+		id := actor.ID
+		actorID = &id
+	}
+
+	event := PaperStatusEvent{
+		PaperID:    paper.ID,
+		ActorID:    actorID,
+		FromStatus: &from,
+		ToStatus:   to,
+		Note:       note,
+	}
+	return model.Create(ctx, &event)
+}
+
 // IsActive reports whether the paper is still moving through the life cycle.
 // Only active papers may be withdrawn.
 func (s PaperStatus) IsActive() bool {
@@ -111,5 +142,23 @@ func WithdrawPaper(paper *Paper) auth.Ability[User] {
 func AssignReviewers(paper *Paper) auth.Ability[User] {
 	return func(_ context.Context, user *User) error {
 		return auth.Allow(user.Role == Editor || user.Role == Chair)
+	}
+}
+
+func DecidePaper(paper *Paper) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(user.Role == Editor || user.Role == Chair)
+	}
+}
+
+func ResubmitPaper(paper *Paper) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(user.ID == paper.SubmittedBy)
+	}
+}
+
+func UploadCameraReady(paper *Paper) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(user.ID == paper.SubmittedBy)
 	}
 }

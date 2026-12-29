@@ -40,11 +40,11 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - [x] Feature tests, including one that asserts author names/emails are absent from reviewer responses
 
 ## M5 — Decisions and the rest of the life cycle
-- [ ] Editor decision: accept / reject / revise with note → author notified with comments_to_author only
-- [ ] `returned → submitted` via resubmission (new PDF)
-- [ ] `accepted → camera_ready` via final PDF upload
-- [ ] All transitions go through the single transition function; illegal ones rejected and tested
-- [ ] Status history shown on paper detail
+- [x] Editor decision: accept / reject / revise with note → author notified with comments_to_author only
+- [x] `returned → submitted` via resubmission (new PDF)
+- [x] `accepted → camera_ready` via final PDF upload
+- [x] All transitions go through the single transition function; illegal ones rejected and tested
+- [x] Status history shown on paper detail
 
 ## M6 — Reminders
 - [ ] Background job that emails reviewers with outstanding reviews 7 days and 1 day before due (use the queues/scheduling approach from the docs; wire the worker/scheduler into the container — see **Containerized runtime** in `AGENTS.md`)
@@ -73,3 +73,6 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - M4: reviewer-facing props use `PaperBrief`/row structs with no author fields; assigned reviewers may download the PDF (`ViewPaperFile`) but never open `papers.show`.
 - M4: the review form has no drafts — every save submits (scored 1–5 + recommendation required) and stays editable until `due_at`; the deadline check is `now > due_at`. Accept/decline is still allowed after the due date so the editor can free the slot.
 - M4: on each submit the handler counts submitted reviews for the paper; at 2 the paper transitions `under_review → reviewed` and every editor/chair gets an on-demand `PaperReviewed` email (same pattern as M2/M3).
+- M5: `models.Paper.Transition(ctx, paper, to, actor, note)` is now the single state-change entry point — it checks `CanTransition`, saves the paper, and appends a `paper_status_events` row. Withdraw / reviewer assignment / review completion / decision / resubmit / camera-ready all go through it. Illegal transitions return `validation.Errors` to the user (422 with back-redirect to the show page) rather than a 500.
+- M5: editor's decision note is stored on `paper.decision_note` (visible to the author) and on the history event row; reviewer comments are aggregated into a single block in the `PaperDecision` notification, with the editor's note above — confidential comments to editor and reviewer names/emails never leave the editor.
+- M5: `npm run types:check` and `npm run check` aren't available in this sandbox (no node/npm); ran them inside `node:22-alpine` via Docker.

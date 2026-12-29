@@ -28,6 +28,8 @@ export interface Paper {
     keywords: string | null;
     status: string;
     submitted_at: string;
+    decision_note: string | null;
+    camera_ready_path: string | null;
     track?: Track;
     authors?: PaperAuthor[];
 }
@@ -116,3 +118,18 @@ export interface Review {
     confidential_comments_to_editor: string | null;
     decline_reason: string | null;
 }
+
+export interface StatusEvent {
+    id: number;
+    from_status: string | null;
+    to_status: string;
+    note: string | null;
+    created_at: string;
+    actor: { id: number; name: string } | null;
+}
+
+export const decisionLabels: Record<string, string> = {
+    accept: 'Accept',
+    reject: 'Reject',
+    revise: 'Return for revision',
+};

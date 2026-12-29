@@ -300,10 +300,46 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Papers/Show", inertia.Props{
-		"user":  models.CurrentUser(r),
-		"paper": paper,
-	})
+	history, err := statusHistory(r, paper.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	props := inertia.Props{
+		"user":    models.CurrentUser(r),
+		"paper":   paper,
+		"history": history,
+	}
+
+	if user := models.CurrentUser(r); user.Role == models.Editor || user.Role == models.Chair {
+		reviews, err := model.Query[models.Review]().
+			WhereEq("paper_id", paper.ID).
+			OrderBy("id").
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["reviews"] = reviews
+	}
+
+	return inertia.Render("Papers/Show", props)
+}
+
+// statusHistory lists every transition this paper has been through, oldest first.
+func statusHistory(r *web.Request, paperID int64) ([]models.PaperStatusEvent, error) {
+	events, err := model.Query[models.PaperStatusEvent]().
+		WhereEq("paper_id", paperID).
+		With("actor").
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(events) == 0 {
+		return nil, nil
+	}
+	return events, nil
 }
 
 // Destroy withdraws a paper from the review process.
@@ -320,12 +356,11 @@ func Destroy(r *web.Request) *web.Response {
 	if !models.CanTransition(paper.Status, models.StatusWithdrawn) {
 		var errs validation.Errors
 		errs.Add("paper", "This paper can no longer be withdrawn.")
-
 		return web.InvalidErrors(errs)
 	}
 
-	paper.Status = models.StatusWithdrawn
-	if err := model.Save(r, &paper); err != nil {
+	actor := models.CurrentUser(r)
+	if err := models.Transition(r, &paper, models.StatusWithdrawn, actor, nil); err != nil {
 		return web.Fail(err)
 	}
 
