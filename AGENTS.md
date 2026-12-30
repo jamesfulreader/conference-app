@@ -38,7 +38,7 @@ The app ships as one self-contained Docker container (Go binary + built frontend
 - App commands and seeds run inside the container: `docker compose exec app ./app db:seed`, `docker compose exec app ./app migrate:fresh`, etc. Host-side `laravel ...` only touches the host's `storage/database.sqlite`, not the container's data.
 - Mail and notifications use the log mailer — show the user `docker compose logs -f app` instead of an inbox.
 - Frontend assets are baked into the image at build time; after `resources/js` changes the user must `docker compose up --build` to see them.
-- Background work (queue workers, `schedule:run`) does not run yet. When M6 adds reminders, wire the worker/scheduler into `docker/entrypoint.sh` or a second compose service sharing the `ccis-storage` volume — there is no host cron inside the container.
+- Background work runs in the container: `docker/entrypoint.sh` starts `queue:work` and `schedule:work` beside the web server (there is no host cron inside the container). The scheduler dispatches the daily review-reminder job at 09:00 UTC; queued jobs and reminder emails show up in `docker compose logs -f app` (mail uses the log mailer).
 
 ## Conventions
 

@@ -47,8 +47,8 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - [x] Status history shown on paper detail
 
 ## M6 — Reminders
-- [ ] Background job that emails reviewers with outstanding reviews 7 days and 1 day before due (use the queues/scheduling approach from the docs; wire the worker/scheduler into the container — see **Containerized runtime** in `AGENTS.md`)
-- [ ] Test the job's selection logic with fixed dates
+- [x] Background job that emails reviewers with outstanding reviews 7 days and 1 day before due (use the queues/scheduling approach from the docs; wire the worker/scheduler into the container — see **Containerized runtime** in `AGENTS.md`)
+- [x] Test the job's selection logic with fixed dates
 
 ## M7 — Stretch (pick any)
 - [ ] Schedule: venues, sessions, assign accepted papers, printable program
@@ -76,3 +76,6 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - M5: `models.Paper.Transition(ctx, paper, to, actor, note)` is now the single state-change entry point — it checks `CanTransition`, saves the paper, and appends a `paper_status_events` row. Withdraw / reviewer assignment / review completion / decision / resubmit / camera-ready all go through it. Illegal transitions return `validation.Errors` to the user (422 with back-redirect to the show page) rather than a 500.
 - M5: editor's decision note is stored on `paper.decision_note` (visible to the author) and on the history event row; reviewer comments are aggregated into a single block in the `PaperDecision` notification, with the editor's note above — confidential comments to editor and reviewer names/emails never leave the editor.
 - M5: `npm run types:check` and `npm run check` aren't available in this sandbox (no node/npm); ran them inside `node:22-alpine` via Docker.
+- M6: `jobs.SendReviewReminders` is a queued job dispatched daily at 09:00 UTC via `s.Job` in `commands/schedule.go`; `docker/entrypoint.sh` starts `queue:work` and `schedule:work` beside the web server.
+- M6: selection matches on UTC calendar days — the job reminds a reviewer when the due date is exactly 7 or exactly 1 day away, so a once-daily run sends each reminder exactly once (no sent-tracking table; a day the container is down just skips that reminder).
+- M6: reminder emails are blind like every reviewer-facing message (paper title + due date only, never author names/emails).
