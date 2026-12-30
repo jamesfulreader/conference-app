@@ -14,11 +14,17 @@ import (
 	"app/handlers/paperresubmissions"
 	"app/handlers/papers"
 	"app/handlers/preferences"
+	"app/handlers/program"
+	"app/handlers/programsessions"
 	"app/handlers/registrations"
+	"app/handlers/reports"
 	"app/handlers/reviewresponses"
 	"app/handlers/reviews"
+	"app/handlers/scheduleentries"
 	"app/handlers/sessions"
+	"app/handlers/venues"
 	"app/handlers/welcome"
+	"app/handlers/workshops"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -31,7 +37,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy)
-		route.Get("/dashboard", dashboard.Author).Name("dashboard.author")
+		route.Get("/dashboard", dashboard.Show).Name("dashboard.author")
+		route.Get("/dashboard/author", dashboard.Author).Name("dashboard.author.explicit")
 		route.Get("/dashboard/editor", dashboard.Editor).Name("dashboard.editor")
 		route.Get("/dashboard/reviewer", dashboard.Reviewer).Name("dashboard.reviewer")
 
@@ -57,6 +64,29 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/reviews/{review}", reviews.Show).Name("reviews.show")
 		route.Patch("/reviews/{review}", reviews.Update).Name("reviews.update")
 		route.Post("/reviews/{review}/response", reviewresponses.Store).Name("reviewresponses.store")
+
+		route.Get("/reports", reports.Show).Name("reports.show")
+
+		route.Get("/venues", venues.Index).Name("venues.index")
+		route.Get("/venues/create", venues.Create).Name("venues.create")
+		route.Post("/venues", venues.Store).Name("venues.store")
+		route.Delete("/venues/{venue}", venues.Destroy).Name("venues.destroy")
+
+		route.Get("/program", program.Show).Name("program.show")
+		route.Get("/sessions", programsessions.Index).Name("programsessions.index")
+		route.Get("/sessions/create", programsessions.Create).Name("programsessions.create")
+		route.Post("/sessions", programsessions.Store).Name("programsessions.store")
+		route.Delete("/sessions/{session}", programsessions.Destroy).Name("programsessions.destroy")
+		route.Get("/sessions/{session}/entries", scheduleentries.Show).Name("scheduleentries.show")
+		route.Post("/sessions/{session}/entries", scheduleentries.Store).Name("scheduleentries.store")
+		route.Delete("/sessions/{session}/entries/{entry}", scheduleentries.Destroy).Name("scheduleentries.destroy")
+
+		route.Get("/workshops", workshops.Index).Name("workshops.index")
+		route.Get("/workshops/create", workshops.Create).Name("workshops.create")
+		route.Post("/workshops", workshops.Store).Name("workshops.store")
+		route.Post("/workshops/{workshop}/decide", workshops.Decide).Name("workshops.decide")
+		route.Post("/workshops/{workshop}/enroll", workshops.Enroll).Name("workshops.enroll")
+		route.Delete("/workshops/{workshop}/enroll", workshops.Withdraw).Name("workshops.withdraw")
 	})
 
 	route.Get("/", welcome.Show)

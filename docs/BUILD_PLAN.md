@@ -51,9 +51,32 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - [x] Test the job's selection logic with fixed dates
 
 ## M7 — Stretch (pick any)
-- [ ] Schedule: venues, sessions, assign accepted papers, printable program
-- [ ] Workshops: proposals, selection, attendee enrolment with capacity
-- [ ] Reports: counts by track/status, acceptance rate, reviewer workload
+- [x] Schedule: venues, sessions, assign accepted papers, printable program
+- [x] Workshops: proposals, selection, attendee enrolment with capacity
+- [x] Reports: counts by track/status, acceptance rate, reviewer workload
+
+## M8 — Chair admin (the three spec features still missing from MVP)
+The chair role's spec responsibilities (`Tracks CRUD`, `Settings (deadlines)`, `Users & roles`) are not yet implemented — the nav links were 404'ing before this polish pass hid them. Build the basics for each.
+- [ ] Tracks: `GET /tracks` (Index), Create/Store, Edit/Update, Delete; cascade-warning when a paper/reviewer track would be orphaned (no enforcement — just an inline notice)
+- [ ] Users: `GET /users` (Index, paginated), `PATCH /users/{user}` to change role; cannot demote the last remaining chair
+- [ ] Settings: `GET /settings` (Edit), `PUT /settings` to update submission_deadline / review_window_days / max_pdf_mb; applies on the next read
+- [ ] Re-add the three hidden chair nav links (`/tracks`, `/users`, `/settings`)
+- [ ] Feature tests for each: chair-only access, role change rules, settings changes affect validation
+
+## M9 — UX follow-ups
+Small polish that didn't fit M8 but is worth landing once chair admin works.
+- [ ] "Back" / breadcrumbs on form pages (especially submit paper, review form)
+- [ ] Empty states: clear copy on every list when there are no rows (some pages already have it; sweep through the rest)
+- [ ] Pagination on `papers.Index`, `reviews.Index`, `users.Index`, `workshops.Index` once the rows can grow
+- [ ] Confirmation dialog for destructive actions (withdraw paper, remove venue, reject workshop) — already done in some places; sweep
+- [ ] Show venue name (not just id) on the programme page when no venue is assigned
+- [ ] Move "Your role is `chair`" into a small role pill in the nav header instead of plain text
+- [ ] Tests for the dashboard `stats` payload shape per role
+
+## M10 — Seed refresh (only if M2/M3 state feels stale after M5/M6/M7 land)
+- [ ] Add a few papers in mixed states (under_review with one review submitted, reviewed awaiting decision, accepted with camera-ready, returned after revise) so the dashboard, reports, and printable programme don't look empty on day one
+- [ ] Seed at least one workshop proposed, one accepted, one rejected
+- [ ] Seed at least one venue and one session so the printable programme renders something on a fresh checkout
 
 ## Decisions
 <!-- One line per assumption the agent made, e.g. "M2: keywords stored as comma-separated string." -->
@@ -79,3 +102,10 @@ Work one milestone at a time. Tick a box only after the verification commands pa
 - M6: `jobs.SendReviewReminders` is a queued job dispatched daily at 09:00 UTC via `s.Job` in `commands/schedule.go`; `docker/entrypoint.sh` starts `queue:work` and `schedule:work` beside the web server.
 - M6: selection matches on UTC calendar days — the job reminds a reviewer when the due date is exactly 7 or exactly 1 day away, so a once-daily run sends each reminder exactly once (no sent-tracking table; a day the container is down just skips that reminder).
 - M6: reminder emails are blind like every reviewer-facing message (paper title + due date only, never author names/emails).
+- M7: the conference programme sessions live in the `program_sessions` table (renamed from `sessions` to avoid colliding with the framework's HTTP session storage); the `schedule_entries` join table references it as `program_session_id`.
+- M7: the printable programme is just `/program` with `print:hidden` on the action buttons and `print:break-inside-avoid` on session cards — no PDF generation. Any logged-in user can view it; nav shows it to every role.
+- Polish: `/dashboard` is now role-aware — editors/chairs land on `/dashboard/editor`, reviewers on `/dashboard/reviewer`, authors stay on `/dashboard/author`. The legacy `dashboard.author` route name still points at `/dashboard` so the existing `registrations.Store` redirect doesn't break; the explicit `/dashboard/author` URL is kept for testing.
+- Polish: the shared layout renders `usePage().props.status` as a green notice if it's a non-empty string; that picks up every `inertia.Flash(r, "status", "...")` call already in the handlers without any further changes.
+- Polish: chair nav links for Tracks / Users / Settings were removed because the routes don't exist yet (they'd 404). They're re-added in M8 when those pages ship.
+- Polish: the generic Laravel-starter Welcome page was replaced with a CCIS landing page that explains the four audiences and notes the seeded `password`. The handler now passes `name` from `config.App.Name` so the page titles self-update if `APP_NAME` changes.
+- Polish: dashboard now shows role-specific stat cards (authors see their paper counts, reviewers their review loads, editors/chairs the system-wide picture).

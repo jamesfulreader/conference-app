@@ -14,4 +14,9 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000008_create_paper_authors_table", Run: createPaperAuthorsTable},
 	{Name: "0001_01_01_000009_create_reviews_table", Run: createReviewsTable},
 	{Name: "0001_01_01_000010_create_paper_status_events_table", Run: createPaperStatusEventsTable},
+	{Name: "0001_01_01_000011_create_venues_table", Run: createVenuesTable},
+	{Name: "0001_01_01_000012_create_sessions_table", Run: createProgramSessionsTable},
+	{Name: "0001_01_01_000013_create_schedule_entries_table", Run: createScheduleEntriesTable},
+	{Name: "0001_01_01_000014_create_workshops_table", Run: createWorkshopsTable},
+	{Name: "0001_01_01_000015_create_workshop_enrollments_table", Run: createWorkshopEnrollmentsTable},
 }
