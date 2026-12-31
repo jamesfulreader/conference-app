@@ -1,8 +1,14 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 type ReviewerTrack struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	UserID    int64     `json:"user_id"`
 	TrackID   int64     `json:"track_id"`

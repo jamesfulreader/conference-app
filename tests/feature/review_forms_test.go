@@ -30,7 +30,7 @@ func reviewFormValues() url.Values {
 func TestReviewerSubmitsAReview(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	review := client.Create(factories.Review.For("reviewer", reviewer), func(r *models.Review) {
+	review := client.Create(factories.Review.For(reviewer, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 	})
 
@@ -64,8 +64,8 @@ func TestReviewerSubmitsAReview(t *testing.T) {
 func TestSubmitRequiresAcceptingTheAssignmentFirst(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	assigned := client.Create(factories.Review.For("reviewer", reviewer))
-	declined := client.Create(factories.Review.For("reviewer", reviewer), func(r *models.Review) {
+	assigned := client.Create(factories.Review.For(reviewer, "reviewer"))
+	declined := client.Create(factories.Review.For(reviewer, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewDeclined
 	})
 
@@ -84,7 +84,7 @@ func TestSubmitRequiresAcceptingTheAssignmentFirst(t *testing.T) {
 func TestReviewFormRequiresScoresAndRecommendation(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	review := client.Create(factories.Review.For("reviewer", reviewer), func(r *models.Review) {
+	review := client.Create(factories.Review.For(reviewer, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 	})
 
@@ -120,7 +120,7 @@ func TestReviewCanBeUpdatedUntilTheDueDate(t *testing.T) {
 	client.FreezeSecond()
 	now := client.Now()
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	review := client.Create(factories.Review.For("reviewer", reviewer), func(r *models.Review) {
+	review := client.Create(factories.Review.For(reviewer, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 		r.DueAt = now.AddDate(0, 0, 1)
 	})
@@ -179,7 +179,7 @@ func TestReviewCanBeUpdatedUntilTheDueDate(t *testing.T) {
 func TestOnlyTheAssignedReviewerCanUpdateTheReview(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	review := client.Create(factories.Review.For("reviewer", reviewer), func(r *models.Review) {
+	review := client.Create(factories.Review.For(reviewer, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 	})
 	other := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })

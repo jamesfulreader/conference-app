@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/mail"
@@ -18,7 +19,7 @@ type ReviewReminder struct {
 	Days   int
 }
 
-func (n ReviewReminder) Messages(_ notification.Routes) (notification.Messages, error) {
+func (n ReviewReminder) Messages(_ context.Context, _ notification.Routes) (notification.Messages, error) {
 	due := "due tomorrow"
 	if n.Days == 7 {
 		due = "due in one week"

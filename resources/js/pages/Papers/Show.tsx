@@ -1,14 +1,6 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import AppLayout from '../../shared/AppLayout';
-import {
-    statusClass,
-    statusLabel,
-    decisionLabels,
-    type Paper,
-    type Review,
-    type StatusEvent,
-    type User,
-} from '../../types';
+import { statusClass, statusLabel, type Paper, type Review, type StatusEvent, type User } from '../../types';
 
 interface Props {
     user: User;
@@ -26,7 +18,6 @@ function authorName(actor: StatusEvent['actor']): string {
 export default function Show({ user, paper, history, reviews }: Props) {
     const status = usePage().props.status;
     const canWithdraw = activeStatuses.includes(paper.status);
-    const isOwner = paper.id > 0; // owner check is enforced server-side; this is just for UI hints
     const isEditor = user.role === 'editor' || user.role === 'chair';
     const showDecisionButton = isEditor && paper.status === 'reviewed' && (reviews ?? []).length > 0;
     const showResubmitButton = paper.status === 'returned';

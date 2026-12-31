@@ -1,8 +1,14 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 type PaperStatusEvent struct {
+	model.Model
+
 	ID         int64        `json:"id"`
 	PaperID    int64        `json:"paper_id"`
 	ActorID    *int64       `json:"actor_id"`

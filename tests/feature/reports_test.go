@@ -28,29 +28,29 @@ func TestChairCanViewReports(t *testing.T) {
 		u.Name = "Reviewer Beta"
 	})
 
-	accepted := client.Create(factories.Paper.For("user", author).For("track", track), func(p *models.Paper) {
+	accepted := client.Create(factories.Paper.For(author, "user").For(track, "track"), func(p *models.Paper) {
 		p.Status = models.StatusAccepted
 	})
-	rejected := client.Create(factories.Paper.For("user", author).For("track", track), func(p *models.Paper) {
+	rejected := client.Create(factories.Paper.For(author, "user").For(track, "track"), func(p *models.Paper) {
 		p.Status = models.StatusRejected
 	})
-	pending := client.Create(factories.Paper.For("user", author).For("track", track))
+	pending := client.Create(factories.Paper.For(author, "user").For(track, "track"))
 
 	due := time.Now().Add(7 * 24 * time.Hour)
-	client.Create(factories.Review.For("paper", accepted).For("reviewer", reviewerA), func(r *models.Review) {
+	client.Create(factories.Review.For(accepted, "paper").For(reviewerA, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 		r.DueAt = due
 	})
-	client.Create(factories.Review.For("paper", accepted).For("reviewer", reviewerB), func(r *models.Review) {
+	client.Create(factories.Review.For(accepted, "paper").For(reviewerB, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewSubmitted
 		r.DueAt = due
 		r.SubmittedAt = &due
 	})
-	client.Create(factories.Review.For("paper", rejected).For("reviewer", reviewerA), func(r *models.Review) {
+	client.Create(factories.Review.For(rejected, "paper").For(reviewerA, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 		r.DueAt = due
 	})
-	client.Create(factories.Review.For("paper", pending).For("reviewer", reviewerB), func(r *models.Review) {
+	client.Create(factories.Review.For(pending, "paper").For(reviewerB, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAssigned
 		r.DueAt = due
 	})

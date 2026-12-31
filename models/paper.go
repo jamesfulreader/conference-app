@@ -23,6 +23,8 @@ const (
 )
 
 type Paper struct {
+	model.Model
+
 	ID              int64       `json:"id"`
 	TrackID         int64       `json:"track_id"`
 	SubmittedBy     int64       `json:"submitted_by"`

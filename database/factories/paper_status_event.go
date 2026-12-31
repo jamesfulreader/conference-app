@@ -10,4 +10,4 @@ var PaperStatusEvent = factory.New(func(fake *factory.Faker) models.PaperStatusE
 	return models.PaperStatusEvent{
 		ToStatus: models.StatusSubmitted,
 	}
-}).For("paper", Paper)
+}).For(Paper, "paper")

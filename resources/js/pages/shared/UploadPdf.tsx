@@ -12,7 +12,7 @@ interface Props {
 }
 
 export default function UploadPdf({ user, paper, submitUrl, title, description, buttonLabel }: Props) {
-    const { data, setData, post, processing, errors } = useForm({
+    const { setData, post, processing, errors } = useForm({
         pdf: null as File | null,
     });
 

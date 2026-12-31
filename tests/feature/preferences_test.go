@@ -41,7 +41,7 @@ func TestSetPreferredTracksReplacesPreviousChoices(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 	tracks := client.CreateMany(2, factories.Track)
-	client.Create(factories.ReviewerTrack.For("user", reviewer).For("track", tracks[0]))
+	client.Create(factories.ReviewerTrack.For(reviewer, "user").For(tracks[0], "track"))
 
 	client.ActingAs(&reviewer).
 		Put("/preferences", trackValues(tracks[1].ID)).
@@ -98,7 +98,7 @@ func TestPreferencesPageShowsCurrentTracks(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 	track := client.Create(factories.Track, func(tr *models.Track) { tr.Name = "Green Data Centres" })
-	client.Create(factories.ReviewerTrack.For("user", reviewer).For("track", track))
+	client.Create(factories.ReviewerTrack.For(reviewer, "user").For(track, "track"))
 
 	res := client.ActingAs(&reviewer).
 		Get("/preferences").

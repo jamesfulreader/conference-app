@@ -5,12 +5,15 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 // ProgramSession is a slot in the conference programme (a paper session).
 // The DB table is `program_sessions` because `sessions` is reserved for
 // the framework's HTTP session storage.
 type ProgramSession struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	TrackID   int64     `json:"track_id"`
 	VenueID   *int64    `json:"venue_id"`

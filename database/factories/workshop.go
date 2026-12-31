@@ -14,4 +14,4 @@ var Workshop = factory.New(func(fake *factory.Faker) models.Workshop {
 		Capacity:    20,
 		Status:      models.WorkshopProposed,
 	}
-}).For("proposer", User)
+}).For(User, "proposer")

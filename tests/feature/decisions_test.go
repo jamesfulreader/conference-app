@@ -27,23 +27,23 @@ func reviewedPaper(t *testing.T, client *laraveltest.Client) models.Paper {
 		u.Name = "Owner Author"
 		u.Email = "owner.author@ccis.test"
 	})
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Title = "Reviewed Paper"
 		p.Status = models.StatusReviewed
 	})
-	client.Create(factories.PaperAuthor.For("paper", paper), func(a *models.PaperAuthor) {
+	client.Create(factories.PaperAuthor.For(paper, "paper"), func(a *models.PaperAuthor) {
 		a.Name = "Corresponding Person"
 		a.Email = "corresponding.author@ccis.test"
 		a.IsCorresponding = true
 	})
 	reviewerA := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	client.Create(factories.Review.For("paper", paper).For("reviewer", reviewerA), func(r *models.Review) {
+	client.Create(factories.Review.For(paper, "paper").For(reviewerA, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewSubmitted
 		r.CommentsToAuthor = stringPtr("This is reviewer A's public comment.")
 		r.ConfidentialCommentsToEditor = stringPtr("Reviewer A confidential note for editor only.")
 	})
-	client.Create(factories.Review.For("paper", paper).For("reviewer", reviewerB), func(r *models.Review) {
+	client.Create(factories.Review.For(paper, "paper").For(reviewerB, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewSubmitted
 		r.CommentsToAuthor = stringPtr("Reviewer B's public comment.")
 		r.ConfidentialCommentsToEditor = stringPtr("Reviewer B confidential note for editor only.")
@@ -161,7 +161,7 @@ func TestDecisionOnNonReviewedPaperIsRejected(t *testing.T) {
 	client := tests.New(t)
 	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Status = models.StatusSubmitted
 	})
 
@@ -198,7 +198,7 @@ func TestOnlyEditorsCanRecordADecision(t *testing.T) {
 func TestAuthorCanResubmitAReturnedPaper(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk("local"))
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Status = models.StatusReturned
 		p.Title = "Returned Paper"
 	})
@@ -229,7 +229,7 @@ func TestAuthorCanResubmitAReturnedPaper(t *testing.T) {
 func TestResubmitRequiresAPDF(t *testing.T) {
 	client := tests.New(t)
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Status = models.StatusReturned
 	})
 
@@ -249,7 +249,7 @@ func TestResubmitRequiresAPDF(t *testing.T) {
 func TestResubmitFromNonReturnedStateIsRejected(t *testing.T) {
 	client := tests.New(t)
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Status = models.StatusSubmitted
 	})
 
@@ -264,7 +264,7 @@ func TestOnlyTheAuthorCanResubmit(t *testing.T) {
 	client := tests.New(t)
 	owner := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
 	stranger := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", owner), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(owner, "user"), func(p *models.Paper) {
 		p.Status = models.StatusReturned
 	})
 
@@ -278,7 +278,7 @@ func TestOnlyTheAuthorCanResubmit(t *testing.T) {
 func TestAuthorCanUploadACameraReadyForAnAcceptedPaper(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk("local"))
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Status = models.StatusAccepted
 		p.Title = "Accepted Paper"
 	})
@@ -305,7 +305,7 @@ func TestAuthorCanUploadACameraReadyForAnAcceptedPaper(t *testing.T) {
 func TestCameraReadyFromNonAcceptedStateIsRejected(t *testing.T) {
 	client := tests.New(t)
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Status = models.StatusSubmitted
 	})
 
@@ -320,7 +320,7 @@ func TestOnlyTheAuthorCanUploadACameraReady(t *testing.T) {
 	client := tests.New(t)
 	owner := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
 	stranger := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", owner), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(owner, "user"), func(p *models.Paper) {
 		p.Status = models.StatusAccepted
 	})
 
@@ -334,7 +334,7 @@ func TestOnlyTheAuthorCanUploadACameraReady(t *testing.T) {
 func TestIllegalTransitionIsRejected(t *testing.T) {
 	client := tests.New(t)
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Status = models.StatusSubmitted
 	})
 
@@ -355,7 +355,7 @@ func TestIllegalTransitionIsRejected(t *testing.T) {
 func TestWithdrawFromAClosedPaperIsRejected(t *testing.T) {
 	client := tests.New(t)
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Status = models.StatusWithdrawn
 	})
 
@@ -369,7 +369,7 @@ func TestWithdrawFromAClosedPaperIsRejected(t *testing.T) {
 func TestEveryTransitionRecordsAHistoryRow(t *testing.T) {
 	client := tests.New(t)
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Status = models.StatusSubmitted
 	})
 
@@ -464,15 +464,15 @@ func ptrStatus(s *models.PaperStatus) models.PaperStatus {
 func TestPaperShowRendersStatusHistory(t *testing.T) {
 	client := tests.New(t)
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Title = "Paper With History"
 	})
-	client.Create(factories.PaperStatusEvent.For("paper", paper), func(e *models.PaperStatusEvent) {
+	client.Create(factories.PaperStatusEvent.For(paper, "paper"), func(e *models.PaperStatusEvent) {
 		from := models.StatusSubmitted
 		e.FromStatus = &from
 		e.ToStatus = models.StatusUnderReview
 	})
-	client.Create(factories.PaperStatusEvent.For("paper", paper), func(e *models.PaperStatusEvent) {
+	client.Create(factories.PaperStatusEvent.For(paper, "paper"), func(e *models.PaperStatusEvent) {
 		from := models.StatusUnderReview
 		e.FromStatus = &from
 		e.ToStatus = models.StatusReviewed

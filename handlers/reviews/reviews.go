@@ -238,7 +238,7 @@ func myReviewRow(review *models.Review) MyReview {
 		SubmittedAt: review.SubmittedAt,
 	}
 
-	if review.Paper != nil {
+	if review.RelationLoaded("paper") && review.Paper != nil {
 		row.Paper = paperBrief(review.Paper)
 	}
 
@@ -247,7 +247,7 @@ func myReviewRow(review *models.Review) MyReview {
 
 func paperBrief(paper *models.Paper) PaperBrief {
 	name := ""
-	if paper.Track != nil {
+	if paper.RelationLoaded("track") && paper.Track != nil {
 		name = paper.Track.Name
 	}
 

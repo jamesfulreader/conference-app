@@ -5,9 +5,12 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 type Venue struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
 	Capacity  *int64    `json:"capacity"`

@@ -206,7 +206,7 @@ func TestAuthorsCannotSeeOtherAuthorsPapers(t *testing.T) {
 	client := tests.New(t)
 	stranger := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
 	owner := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", owner))
+	paper := client.Create(factories.Paper.For(owner, "user"))
 
 	client.ActingAs(&stranger).Get(fmt.Sprintf("/papers/%d", paper.ID)).AssertStatus(403)
 	client.ActingAs(&stranger).Get(fmt.Sprintf("/papers/%d/file", paper.ID)).AssertStatus(403)
@@ -220,7 +220,7 @@ func TestAuthorsCannotSeeOtherAuthorsPapers(t *testing.T) {
 func TestAuthorCanViewOwnPaper(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", user), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(user, "user"), func(p *models.Paper) {
 		p.Title = "My Green Paper"
 	})
 
@@ -234,10 +234,10 @@ func TestAuthorsOnlySeeTheirOwnPapersInTheList(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
 	stranger := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	mine := client.Create(factories.Paper.For("user", user), func(p *models.Paper) {
+	mine := client.Create(factories.Paper.For(user, "user"), func(p *models.Paper) {
 		p.Title = "My Green Paper"
 	})
-	theirs := client.Create(factories.Paper.For("user", stranger), func(p *models.Paper) {
+	theirs := client.Create(factories.Paper.For(stranger, "user"), func(p *models.Paper) {
 		p.Title = "Someone Elses Paper"
 	})
 
@@ -252,7 +252,7 @@ func TestAuthorsOnlySeeTheirOwnPapersInTheList(t *testing.T) {
 func TestAuthorCanWithdrawAnActivePaper(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", user))
+	paper := client.Create(factories.Paper.For(user, "user"))
 
 	client.ActingAs(&user).
 		Delete(fmt.Sprintf("/papers/%d", paper.ID)).
@@ -265,10 +265,10 @@ func TestEditorsSeeAllPapers(t *testing.T) {
 	client := tests.New(t)
 	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
 	stranger := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	mine := client.Create(factories.Paper.For("user", editor), func(p *models.Paper) {
+	mine := client.Create(factories.Paper.For(editor, "user"), func(p *models.Paper) {
 		p.Title = "Editor Paper"
 	})
-	theirs := client.Create(factories.Paper.For("user", stranger), func(p *models.Paper) {
+	theirs := client.Create(factories.Paper.For(stranger, "user"), func(p *models.Paper) {
 		p.Title = "Someone Elses Paper"
 	})
 
@@ -290,13 +290,13 @@ func TestEditorsCanFilterPapersByTrackAndStatus(t *testing.T) {
 	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
 	track := client.Create(factories.Track)
 	otherTrack := client.Create(factories.Track)
-	inTrack := client.Create(factories.Paper.For("user", editor).For("track", track), func(p *models.Paper) {
+	inTrack := client.Create(factories.Paper.For(editor, "user").For(track, "track"), func(p *models.Paper) {
 		p.Title = "In Track"
 	})
-	client.Create(factories.Paper.For("user", editor).For("track", otherTrack), func(p *models.Paper) {
+	client.Create(factories.Paper.For(editor, "user").For(otherTrack, "track"), func(p *models.Paper) {
 		p.Title = "Other Track"
 	})
-	client.Create(factories.Paper.For("user", editor).For("track", track).State(factories.Withdrawn), func(p *models.Paper) {
+	client.Create(factories.Paper.For(editor, "user").For(track, "track").State(factories.Withdrawn), func(p *models.Paper) {
 		p.Title = "Withdrawn In Track"
 	})
 
@@ -313,7 +313,7 @@ func TestEditorsCanFilterPapersByTrackAndStatus(t *testing.T) {
 func TestAuthorCannotWithdrawAWithdrawnPaper(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", user).State(factories.Withdrawn))
+	paper := client.Create(factories.Paper.For(user, "user").State(factories.Withdrawn))
 
 	client.ActingAs(&user).
 		Delete(fmt.Sprintf("/papers/%d", paper.ID)).

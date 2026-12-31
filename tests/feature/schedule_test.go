@@ -28,12 +28,12 @@ func TestChairCanCreateVenueAndSessionAndAssignPaper(t *testing.T) {
 
 	venue := client.Create(factories.Venue, func(v *models.Venue) { v.Name = "Main Hall" })
 	track := client.Create(factories.Track)
-	paper := client.Create(factories.Paper.For("track", track), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(track, "track"), func(p *models.Paper) {
 		p.Status = models.StatusAccepted
 		p.Title = "Accepted Talk"
 	})
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	client.Create(factories.PaperAuthor.For("paper", paper), func(a *models.PaperAuthor) {
+	client.Create(factories.PaperAuthor.For(paper, "paper"), func(a *models.PaperAuthor) {
 		a.Name = author.Name
 		a.Email = author.Email
 		a.IsCorresponding = true
@@ -84,8 +84,8 @@ func TestCannotScheduleANonAcceptedPaper(t *testing.T) {
 	client := tests.New(t)
 	chair := client.Create(factories.User, func(u *models.User) { u.Role = models.Chair })
 	track := client.Create(factories.Track)
-	session := client.Create(factories.ProgramSession.For("track", track))
-	submitted := client.Create(factories.Paper.For("track", track), func(p *models.Paper) {
+	session := client.Create(factories.ProgramSession.For(track, "track"))
+	submitted := client.Create(factories.Paper.For(track, "track"), func(p *models.Paper) {
 		p.Status = models.StatusSubmitted
 	})
 

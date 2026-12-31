@@ -14,7 +14,7 @@ var PaperAuthor = factory.New(func(fake *factory.Faker) models.PaperAuthor {
 		Affiliation: &affiliation,
 		Position:    1,
 	}
-}).For("paper", Paper)
+}).For(Paper, "paper")
 
 func Corresponding(_ *factory.Faker, author *models.PaperAuthor) {
 	author.IsCorresponding = true

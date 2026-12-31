@@ -34,7 +34,7 @@ func TestEditorCanAssignTwoReviewers(t *testing.T) {
 	sent := notificationtest.New(client)
 	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
 	owner := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", owner), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(owner, "user"), func(p *models.Paper) {
 		p.Title = "Greener Data Centres"
 	})
 	reviewerA := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
@@ -114,7 +114,7 @@ func TestCannotAssignAReviewerWithAFullLoad(t *testing.T) {
 	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
 	paper := client.Create(factories.Paper)
 	busy := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	client.CreateMany(4, factories.Review.For("reviewer", busy))
+	client.CreateMany(4, factories.Review.For(busy, "reviewer"))
 	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 
 	client.ActingAs(&editor).
@@ -129,7 +129,7 @@ func TestCannotAssignAConflictOfInterestReviewer(t *testing.T) {
 		client := tests.New(t)
 		editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
 		owner := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-		paper := client.Create(factories.Paper.For("user", owner))
+		paper := client.Create(factories.Paper.For(owner, "user"))
 		reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 
 		client.ActingAs(&editor).
@@ -144,7 +144,7 @@ func TestCannotAssignAConflictOfInterestReviewer(t *testing.T) {
 		editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
 		paper := client.Create(factories.Paper)
 		coauthor := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-		client.Create(factories.PaperAuthor.For("paper", paper), func(a *models.PaperAuthor) {
+		client.Create(factories.PaperAuthor.For(paper, "paper"), func(a *models.PaperAuthor) {
 			a.Email = coauthor.Email
 		})
 		reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
@@ -175,7 +175,7 @@ func TestCannotAssignReviewersToAFullPaper(t *testing.T) {
 	client := tests.New(t)
 	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
 	paper := client.Create(factories.Paper)
-	client.CreateMany(2, factories.Review.For("paper", paper))
+	client.CreateMany(2, factories.Review.For(paper, "paper"))
 	reviewerA := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 
@@ -233,13 +233,13 @@ func TestAssignScreenShowsReviewerLoadAndTracks(t *testing.T) {
 	client := tests.New(t)
 	editor := client.Create(factories.User, func(u *models.User) { u.Role = models.Editor })
 	track := client.Create(factories.Track)
-	paper := client.Create(factories.Paper.For("track", track))
+	paper := client.Create(factories.Paper.For(track, "track"))
 	reviewer := client.Create(factories.User, func(u *models.User) {
 		u.Role = models.Reviewer
 		u.Name = "Pat Reviewer"
 	})
-	client.Create(factories.ReviewerTrack.For("user", reviewer).For("track", track))
-	client.CreateMany(2, factories.Review.For("reviewer", reviewer))
+	client.Create(factories.ReviewerTrack.For(reviewer, "user").For(track, "track"))
+	client.CreateMany(2, factories.Review.For(reviewer, "reviewer"))
 
 	res := client.ActingAs(&editor).
 		Get(fmt.Sprintf("/papers/%d/reviews/create", paper.ID)).
@@ -298,16 +298,16 @@ func blindReviewFixture(t *testing.T) (*laraveltest.Client, models.User, models.
 		u.Name = "Zed Authorson"
 		u.Email = "zed.authorson@secret.test"
 	})
-	paper := client.Create(factories.Paper.For("user", owner), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(owner, "user"), func(p *models.Paper) {
 		p.Title = "Blind Review Paper"
 	})
 	affiliation := "Secret University"
-	client.Create(factories.PaperAuthor.For("paper", paper), func(a *models.PaperAuthor) {
+	client.Create(factories.PaperAuthor.For(paper, "paper"), func(a *models.PaperAuthor) {
 		a.Name = "Yvonne Coauthor"
 		a.Email = "yvonne.coauthor@secret.test"
 		a.Affiliation = &affiliation
 	})
-	client.Create(factories.Review.For("paper", paper).For("reviewer", reviewer))
+	client.Create(factories.Review.For(paper, "paper").For(reviewer, "reviewer"))
 
 	return client, reviewer, paper
 }
@@ -325,10 +325,23 @@ func assertNoAuthorData(t *testing.T, res *webtest.Response) {
 	}
 }
 
+// assertNoAuthorProps fails if the reviewer-facing "paper" prop carries author
+// data. Since model.Model is embedded, a loaded-but-nil relationship serializes
+// as "name": null, so absent or null is fine — only real values are a leak.
+func assertNoAuthorProps(t *testing.T, res *webtest.Response) {
+	t.Helper()
+	paper := res.Prop[map[string]any]("paper")
+	for _, key := range []string{"authors", "user", "submitted_by"} {
+		if v, ok := paper[key]; ok && v != nil {
+			t.Errorf("paper.%s = %v in the reviewer props; want absent or null", key, v)
+		}
+	}
+}
+
 func TestReviewerSeesAssignedPapersWithoutAuthorData(t *testing.T) {
 	client, reviewer, paper := blindReviewFixture(t)
 	other := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	client.Create(factories.Review.For("reviewer", other))
+	client.Create(factories.Review.For(other, "reviewer"))
 
 	res := client.ActingAs(&reviewer).
 		Get("/reviews").
@@ -365,9 +378,7 @@ func TestReviewPageHidesAuthorData(t *testing.T) {
 
 	assertNoAuthorData(t, res)
 
-	res.AssertPropMissing("paper.authors")
-	res.AssertPropMissing("paper.user")
-	res.AssertPropMissing("paper.submitted_by")
+	assertNoAuthorProps(t, res)
 }
 
 func TestAssignedReviewerCanDownloadThePDF(t *testing.T) {
@@ -419,7 +430,7 @@ func responseValues(status string, reason string) url.Values {
 func TestReviewerAcceptsAnAssignment(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	review := client.Create(factories.Review.For("reviewer", reviewer))
+	review := client.Create(factories.Review.For(reviewer, "reviewer"))
 
 	client.ActingAs(&reviewer).
 		Post(fmt.Sprintf("/reviews/%d/response", review.ID), responseValues("accepted", "")).
@@ -432,7 +443,7 @@ func TestReviewerAcceptsAnAssignment(t *testing.T) {
 func TestReviewerDeclinesAnAssignment(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	review := client.Create(factories.Review.For("reviewer", reviewer), func(r *models.Review) {
+	review := client.Create(factories.Review.For(reviewer, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 	})
 
@@ -451,7 +462,7 @@ func TestReviewerDeclinesAnAssignment(t *testing.T) {
 func TestDeclineRequiresAReason(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	review := client.Create(factories.Review.For("reviewer", reviewer))
+	review := client.Create(factories.Review.For(reviewer, "reviewer"))
 
 	client.ActingAs(&reviewer).
 		Post(fmt.Sprintf("/reviews/%d/response", review.ID), responseValues("declined", "")).
@@ -468,7 +479,7 @@ func TestCannotAnswerAnAnsweredAssignment(t *testing.T) {
 	t.Run("a submitted review", func(t *testing.T) {
 		client := tests.New(t)
 		reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-		review := client.Create(factories.Review.For("reviewer", reviewer), func(r *models.Review) {
+		review := client.Create(factories.Review.For(reviewer, "reviewer"), func(r *models.Review) {
 			r.Status = models.ReviewSubmitted
 		})
 
@@ -485,7 +496,7 @@ func TestCannotAnswerAnAnsweredAssignment(t *testing.T) {
 	t.Run("a declined assignment", func(t *testing.T) {
 		client := tests.New(t)
 		reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-		review := client.Create(factories.Review.For("reviewer", reviewer), func(r *models.Review) {
+		review := client.Create(factories.Review.For(reviewer, "reviewer"), func(r *models.Review) {
 			r.Status = models.ReviewDeclined
 		})
 
@@ -500,7 +511,7 @@ func TestCannotAnswerAnAnsweredAssignment(t *testing.T) {
 func TestOnlyTheAssignedReviewerCanRespond(t *testing.T) {
 	client := tests.New(t)
 	reviewer := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	review := client.Create(factories.Review.For("reviewer", reviewer))
+	review := client.Create(factories.Review.For(reviewer, "reviewer"))
 	other := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 
 	client.Post(fmt.Sprintf("/reviews/%d/response", review.ID), responseValues("accepted", "")).

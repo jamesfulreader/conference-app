@@ -26,4 +26,4 @@ var ProgramSession = factory.New(func(fake *factory.Faker) models.ProgramSession
 		StartsAt: start,
 		EndsAt:   end,
 	}
-}).For("track", Track)
+}).For(Track, "track")

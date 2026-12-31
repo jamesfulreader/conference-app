@@ -27,16 +27,16 @@ func TestSecondReviewSubmissionMarksThePaperReviewedAndNotifiesEditors(t *testin
 		u.Email = "cara.chair@ccis.test"
 	})
 	author := client.Create(factories.User, func(u *models.User) { u.Role = models.Author })
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Title = "Both Reviews Done"
 		p.Status = models.StatusUnderReview
 	})
 	reviewerA := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 	reviewerB := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	reviewA := client.Create(factories.Review.For("paper", paper).For("reviewer", reviewerA), func(r *models.Review) {
+	reviewA := client.Create(factories.Review.For(paper, "paper").For(reviewerA, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 	})
-	reviewB := client.Create(factories.Review.For("paper", paper).For("reviewer", reviewerB), func(r *models.Review) {
+	reviewB := client.Create(factories.Review.For(paper, "paper").For(reviewerB, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 	})
 
@@ -77,13 +77,13 @@ func TestReplacementReviewSubmissionMarksThePaperReviewed(t *testing.T) {
 	submitter := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 	decliner := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
 	replacement := client.Create(factories.User, func(u *models.User) { u.Role = models.Reviewer })
-	client.Create(factories.Review.For("paper", paper).For("reviewer", submitter), func(r *models.Review) {
+	client.Create(factories.Review.For(paper, "paper").For(submitter, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewSubmitted
 	})
-	client.Create(factories.Review.For("paper", paper).For("reviewer", decliner), func(r *models.Review) {
+	client.Create(factories.Review.For(paper, "paper").For(decliner, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewDeclined
 	})
-	fresh := client.Create(factories.Review.For("paper", paper).For("reviewer", replacement), func(r *models.Review) {
+	fresh := client.Create(factories.Review.For(paper, "paper").For(replacement, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 	})
 

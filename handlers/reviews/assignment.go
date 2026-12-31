@@ -306,7 +306,7 @@ func candidateRows(r *web.Request, paper *models.Paper) ([]Candidate, error) {
 		tracks := make([]string, 0, len(reviewer.ReviewerTracks))
 		trackMatch := false
 		for _, link := range reviewer.ReviewerTracks {
-			if link.Track == nil {
+			if !link.RelationLoaded("track") || link.Track == nil {
 				continue
 			}
 
@@ -343,7 +343,7 @@ func assignmentRows(r *web.Request, paperID int64) ([]Assignment, error) {
 	rows := make([]Assignment, 0, len(reviews))
 	for _, review := range reviews {
 		name := ""
-		if review.Reviewer != nil {
+		if review.RelationLoaded("reviewer") && review.Reviewer != nil {
 			name = review.Reviewer.Name
 		}
 

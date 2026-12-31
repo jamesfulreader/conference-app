@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 type ReviewStatus string
@@ -34,6 +35,8 @@ func ActiveReviewStatuses() []ReviewStatus {
 }
 
 type Review struct {
+	model.Model
+
 	ID                           int64           `json:"id"`
 	PaperID                      int64           `json:"paper_id"`
 	ReviewerID                   int64           `json:"reviewer_id"`

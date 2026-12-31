@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 type WorkshopStatus string
@@ -16,6 +17,8 @@ const (
 )
 
 type Workshop struct {
+	model.Model
+
 	ID          int64          `json:"id"`
 	ProposerID  int64          `json:"proposer_id"`
 	Title       string         `json:"title"`

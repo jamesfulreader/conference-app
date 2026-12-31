@@ -2,9 +2,13 @@ package models
 
 import (
 	"time"
+
+	"go.laravel.com/model"
 )
 
 type WorkshopEnrollment struct {
+	model.Model
+
 	ID         int64     `json:"id"`
 	WorkshopID int64     `json:"workshop_id"`
 	UserID     int64     `json:"user_id"`

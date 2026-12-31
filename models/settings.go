@@ -1,8 +1,14 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 type Settings struct {
+	model.Model
+
 	ID                 int64      `json:"id"`
 	SubmissionDeadline *time.Time `json:"submission_deadline"`
 	ReviewWindowDays   int64      `json:"review_window_days" db:",default"`

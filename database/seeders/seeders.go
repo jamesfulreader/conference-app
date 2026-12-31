@@ -108,7 +108,7 @@ func seedPapers(ctx context.Context, authors []models.User, tracks []models.Trac
 		author := authors[i%len(authors)]
 		track := tracks[i%len(tracks)]
 
-		paper, err := factories.Paper.For("user", author).For("track", track).Create(ctx, func(p *models.Paper) {
+		paper, err := factories.Paper.For(author, "user").For(track, "track").Create(ctx, func(p *models.Paper) {
 			p.Title = title
 			p.Keywords = &keywords[i]
 			if i == len(titles)-1 {
@@ -125,7 +125,7 @@ func seedPapers(ctx context.Context, authors []models.User, tracks []models.Trac
 
 		coauthors := i % 3
 		for j := 0; j <= coauthors; j++ {
-			_, err := factories.PaperAuthor.For("paper", paper).Create(ctx, func(a *models.PaperAuthor) {
+			_, err := factories.PaperAuthor.For(paper, "paper").Create(ctx, func(a *models.PaperAuthor) {
 				a.Position = int64(j + 1)
 				a.IsCorresponding = j == 0
 				if j == 0 {

@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -20,7 +21,7 @@ type PaperDecision struct {
 // Messages builds the email. Authors only ever see the editor's note and the
 // aggregated reviewer comments — never reviewer identities or confidential
 // comments to editor (rule 10).
-func (n PaperDecision) Messages(_ notification.Routes) (notification.Messages, error) {
+func (n PaperDecision) Messages(_ context.Context, _ notification.Routes) (notification.Messages, error) {
 	verb := map[string]string{
 		"accept": "accepted",
 		"reject": "rejected",

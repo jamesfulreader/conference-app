@@ -17,7 +17,7 @@ var Paper = factory.New(func(fake *factory.Faker) models.Paper {
 		Status:      models.StatusSubmitted,
 		SubmittedAt: fake.Now(),
 	}
-}).For("user", User).For("track", Track)
+}).For(User, "user").For(Track, "track")
 
 func Withdrawn(_ *factory.Faker, paper *models.Paper) {
 	paper.Status = models.StatusWithdrawn

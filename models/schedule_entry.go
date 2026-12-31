@@ -5,9 +5,12 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 type ScheduleEntry struct {
+	model.Model
+
 	ID               int64     `json:"id"`
 	ProgramSessionID int64     `json:"program_session_id"`
 	PaperID          int64     `json:"paper_id"`

@@ -1,8 +1,14 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 type PaperAuthor struct {
+	model.Model
+
 	ID              int64     `json:"id"`
 	PaperID         int64     `json:"paper_id"`
 	Name            string    `json:"name"`

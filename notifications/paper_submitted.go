@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/mail"
@@ -13,7 +14,7 @@ type PaperSubmitted struct {
 	Paper models.Paper
 }
 
-func (n PaperSubmitted) Messages(_ notification.Routes) (notification.Messages, error) {
+func (n PaperSubmitted) Messages(_ context.Context, _ notification.Routes) (notification.Messages, error) {
 	return notification.Messages{
 		Mail: mail.Message{
 			Subject: fmt.Sprintf("CCIS: paper submitted — %s", n.Paper.Title),

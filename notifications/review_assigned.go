@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/mail"
@@ -10,20 +11,30 @@ import (
 )
 
 type ReviewAssigned struct {
-	Paper  models.Paper
-	Review models.Review
+	Paper   models.Paper
+	Review  models.Review
+	Track   models.Track
+	DueText string
 }
 
-func (n ReviewAssigned) Messages(_ notification.Routes) (notification.Messages, error) {
+func (n ReviewAssigned) Messages(_ context.Context, _ notification.Routes) (notification.Messages, error) {
+	due := n.DueText
+	if due == "" {
+		due = n.Review.DueAt.Format("2006-01-02")
+	}
+
 	return notification.Messages{
 		Mail: mail.Message{
-			Subject: fmt.Sprintf("CCIS: review assigned — %s", n.Paper.Title),
+			Subject: fmt.Sprintf("CCIS: review assignment — %s", n.Paper.Title),
 			Text: fmt.Sprintf(
-				"You have been assigned to review a submission for the International Conference on Green IS.\n\n"+
-					"Paper: %s\n\n"+
-					"Please accept or decline the assignment from your CCIS dashboard. Your review is due %s.",
+				"You have been assigned to review %q for the International Conference on Green IS.\n\n"+
+					"Track: %s\n"+
+					"Due: %s\n\n"+
+					"Open your CCIS dashboard to accept or decline the assignment and to download the paper. "+
+					"To keep reviews blind, please do not try to identify the authors from the submission.",
 				n.Paper.Title,
-				n.Review.DueAt.Format("2006-01-02"),
+				n.Track.Name,
+				due,
 			),
 		},
 	}, nil

@@ -68,7 +68,7 @@ func TestReviewReminderJobEmailsReviewersWithOutstandingReviews(t *testing.T) {
 		u.Name = "Ada Author"
 		u.Email = "ada.author@ccis.test"
 	})
-	paper := client.Create(factories.Paper.For("user", author), func(p *models.Paper) {
+	paper := client.Create(factories.Paper.For(author, "user"), func(p *models.Paper) {
 		p.Title = "Solar Data Centres"
 		p.Status = models.StatusUnderReview
 	})
@@ -99,23 +99,23 @@ func TestReviewReminderJobEmailsReviewersWithOutstandingReviews(t *testing.T) {
 		u.Email = "dee.declined@ccis.test"
 	})
 
-	client.Create(factories.Review.For("paper", paper).For("reviewer", weekOut), func(r *models.Review) {
+	client.Create(factories.Review.For(paper, "paper").For(weekOut, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAssigned
 		r.DueAt = time.Date(2026, 3, 9, 17, 0, 0, 0, time.UTC) // 7 days out
 	})
-	client.Create(factories.Review.For("paper", paper).For("reviewer", dayOut), func(r *models.Review) {
+	client.Create(factories.Review.For(paper, "paper").For(dayOut, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAccepted
 		r.DueAt = time.Date(2026, 3, 3, 17, 0, 0, 0, time.UTC) // 1 day out
 	})
-	client.Create(factories.Review.For("paper", paper).For("reviewer", farOut), func(r *models.Review) {
+	client.Create(factories.Review.For(paper, "paper").For(farOut, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewAssigned
 		r.DueAt = time.Date(2026, 3, 6, 17, 0, 0, 0, time.UTC) // 4 days out
 	})
-	client.Create(factories.Review.For("paper", paper).For("reviewer", submitted), func(r *models.Review) {
+	client.Create(factories.Review.For(paper, "paper").For(submitted, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewSubmitted
 		r.DueAt = time.Date(2026, 3, 3, 17, 0, 0, 0, time.UTC) // due tomorrow but already submitted
 	})
-	client.Create(factories.Review.For("paper", paper).For("reviewer", declined), func(r *models.Review) {
+	client.Create(factories.Review.For(paper, "paper").For(declined, "reviewer"), func(r *models.Review) {
 		r.Status = models.ReviewDeclined
 		r.DueAt = time.Date(2026, 3, 3, 17, 0, 0, 0, time.UTC) // due tomorrow but declined
 	})
